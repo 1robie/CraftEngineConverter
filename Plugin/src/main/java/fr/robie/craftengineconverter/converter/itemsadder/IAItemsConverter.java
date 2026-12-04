@@ -20,6 +20,7 @@ import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.e
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.element.ItemDisplayElement;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.BaseHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.InteractionHitbox;
+import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.ShulkerHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.components.*;
 import fr.robie.craftengineconverter.api.configuration.item.data.*;
@@ -731,7 +732,8 @@ public class IAItemsConverter extends ItemConverter {
 
     private IADirectionalMode getDirectionalMode() {
         try {
-            String mode = this.iaItemSection.getString("specific_properties.block.placed_model.directional_mode", "NONE");
+            ConfigurationSection blockSection = this.iaBlockSection();
+            String mode = blockSection == null ? "NONE" : blockSection.getString("placed_model.directional_mode", "NONE");
             return IADirectionalMode.valueOf(mode.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
             return IADirectionalMode.NONE;
@@ -742,7 +744,7 @@ public class IAItemsConverter extends ItemConverter {
         String texturePath = this.getTexturePath(resourceSection);
         if (this.isValidString(texturePath)) {
             texturePath = this.namespaced(texturePath, this.namespace);
-            ConfigurationSection blockSection = this.iaItemSection.getConfigurationSection("specific_properties.block");
+            ConfigurationSection blockSection = this.iaBlockSection();
             if (this.isNotNull(blockSection)) {
                 this.craftEngineItemsConfiguration.setModelConfiguration(new SimpleModelConfiguration(texturePath));
                 this.handleBlockItem(resourceSection, blockSection);
@@ -895,7 +897,7 @@ public class IAItemsConverter extends ItemConverter {
     }
 
     private void handleExistingResource(ConfigurationSection resourceSection) {
-        ConfigurationSection blockSection = this.iaItemSection.getConfigurationSection("specific_properties.block");
+        ConfigurationSection blockSection = this.iaBlockSection();
 
         if (this.isNotNull(blockSection)) {
             this.handleBlockItem(resourceSection, blockSection);
@@ -932,7 +934,7 @@ public class IAItemsConverter extends ItemConverter {
      */
     private BlockConfiguration newConfiguredBlock() {
         BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
-        ConfigurationSection blockSection = this.iaItemSection.getConfigurationSection("specific_properties.block");
+        ConfigurationSection blockSection = this.iaBlockSection();
         if (this.isNotNull(blockSection)) {
             BlockSettings blockSettings = blockConfiguration.getBlockSettings();
             this.configureBlockProperties(blockSection, blockSettings);
@@ -940,6 +942,28 @@ public class IAItemsConverter extends ItemConverter {
             this.configureLiquidPlacement(blockSection, blockConfiguration);
         }
         return blockConfiguration;
+    }
+
+    /**
+     * The item's block settings. ItemsAdder reads specific_properties.block and falls back to behaviours.block, the
+     * form ItemsAdder 4 configs use; reading only the first left those blocks as plain items.
+     */
+    @Nullable
+    private ConfigurationSection iaBlockSection() {
+        ConfigurationSection blockSection = this.iaItemSection.getConfigurationSection("specific_properties.block");
+        return blockSection != null ? blockSection : this.iaItemSection.getConfigurationSection("behaviours.block");
+    }
+
+    /** A placeable block showing {@code model}, with the item's block settings. */
+    private void addGraphicsBlock(ModelConfiguration model) {
+        ConfigurationSection blockSection = this.iaBlockSection();
+        if (blockSection == null) {
+            return;
+        }
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
+        blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER,
+                this.getBlockState(this.getPlacedModelType(blockSection)), this.itemId, model));
+        this.craftEngineItemsConfiguration.addItemConfiguration(blockConfiguration);
     }
 
     private void handleBlockItem(ConfigurationSection resourceSection, ConfigurationSection blockSection) {
@@ -1073,10 +1097,12 @@ public class IAItemsConverter extends ItemConverter {
         }
 
         if (this.handleGraphicsModel(graphicsSection)) {
+            // A block whose graphics name a model places that model.
+            this.addGraphicsBlock(this.craftEngineItemsConfiguration.getModelConfiguration());
             return;
         }
 
-        boolean isBlock = this.iaItemSection.contains("behaviours.block.placed_model.type");
+        boolean isBlock = this.iaBlockSection() != null;
         String texturePath = graphicsSection.getString("texture");
 
         if (this.isValidString(texturePath) && !isBlock) {
@@ -1116,7 +1142,35 @@ public class IAItemsConverter extends ItemConverter {
             if (parent == BlockParent.CROSS) {
                 this.handleCrossBlock(graphicsSection);
             } else {
-                Logger.debug("[IAItemsConverter] Block parent " + parent + " is not supported for item " + this.itemId + ". Please open an issue to request support.");
+                // Any other vanilla block parent: generate it from graphics.textures, keyed as the parent names them
+                // (all, side, end, top, bottom, north...). A lone texture fills all.
+                String parentModel = "minecraft:block/" + parent.name().toLowerCase(Locale.ROOT);
+                GenerationConfiguration generation = new GenerationConfiguration(parentModel);
+                String firstTexture = null;
+                ConfigurationSection texturesSection = graphicsSection.getConfigurationSection("textures");
+                if (this.isNotNull(texturesSection)) {
+                    for (String key : texturesSection.getKeys(false)) {
+                        String texture = texturesSection.getString(key);
+                        if (this.isValidString(texture)) {
+                            texture = this.namespaced(texture, this.namespace);
+                            generation.addTexture(key, texture);
+                            firstTexture = firstTexture == null ? texture : firstTexture;
+                        }
+                    }
+                } else if (this.isValidString(texturePath)) {
+                    firstTexture = this.namespaced(texturePath, this.namespace);
+                    generation.addTexture("all", firstTexture);
+                }
+                if (firstTexture == null) {
+                    Logger.debug("[IAItemsConverter] Block " + this.itemId + " has parent " + parent + " but no textures.");
+                    return;
+                }
+                SimpleModelConfiguration blockModel = new SimpleModelConfiguration(this.namespaced("block/" + this.itemId.split(":", 2)[1], this.namespace));
+                blockModel.setGeneration(generation);
+                if (this.craftEngineItemsConfiguration.getModelConfiguration() == null) {
+                    this.craftEngineItemsConfiguration.setModelConfiguration(blockModel);
+                }
+                this.addGraphicsBlock(blockModel);
             }
         } else if (this.isValidString(texturePath)) {
             texturePath = this.namespaced(texturePath, this.namespace);
@@ -1125,6 +1179,7 @@ public class IAItemsConverter extends ItemConverter {
             generation.addTexture("all", texturePath);
             modelConfiguration.setGeneration(generation);
             this.craftEngineItemsConfiguration.setModelConfiguration(modelConfiguration);
+            this.addGraphicsBlock(modelConfiguration);
         }
     }
 
@@ -1157,7 +1212,8 @@ public class IAItemsConverter extends ItemConverter {
 
         crossTexture = this.namespaced(crossTexture, this.namespace);
 
-        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
+        // With the item's block settings: hardness, sounds and light applied to cross plants as to any block.
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
         GenerationConfiguration generation = new GenerationConfiguration("minecraft:block/cross");
         generation.addTexture("cross", crossTexture);
@@ -1367,6 +1423,9 @@ public class IAItemsConverter extends ItemConverter {
                         // sit_height is read by convertFurniture; anything else under it is not converted.
                         ConfigurationSection sitSection = behavioursSection.getConfigurationSection("furniture_sit");
                         this.reportUnhandledKeys("behaviours.furniture_sit", sitSection, Set.of("sit_height"));
+                    }
+                    case "block" -> {
+                        // Converted with the item's model, as specific_properties.block is.
                     }
                     case "fuel" -> {
                         ConfigurationSection fuelSection = behavioursSection.getConfigurationSection("fuel");
