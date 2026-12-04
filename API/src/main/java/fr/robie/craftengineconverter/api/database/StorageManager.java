@@ -57,6 +57,13 @@ public interface StorageManager extends ActiveConversionReader {
     void upsertEntityHistory(@NotNull EntityHistory entityHistory);
 
     /**
+     * Writes every history record still buffered in memory, blocking until done. Anything that reads the stored
+     * history (a restore, for one) must call this first, or it misses the most recent conversions. Call it off the
+     * main thread.
+     */
+    void flushPending();
+
+    /**
      * Mark a block as reverted in persistent storage.
      * @param blockHistory The block conversion record to be marked reverted (not null).
      */

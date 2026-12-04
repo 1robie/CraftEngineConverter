@@ -137,6 +137,11 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         // Read off the main thread: a page per tick against a remote database would otherwise stall the server for
         // a round trip every tick, for as long as the restore runs.
         this.plugin.getFoliaCompatibilityManager().runAsync(() -> {
+            if (afterId == 0L) {
+                // History is buffered for up to a minute before it is written; without this, a restore run soon
+                // after a conversion reads none of it and leaves those blocks converted.
+                storage.flushPending();
+            }
             List<BlockHistory> page = storage.nextActiveBlockPage(afterId, PAGE_SIZE);
             if (page.isEmpty()) {
                 this.restoreEntityPage(sender, builder, progress, 0L);

@@ -194,6 +194,16 @@ public class DataBaseManager implements StorageManager {
         this.getCache(EntityHistory.class).add(entityHistory);
     }
 
+    @Override
+    public void flushPending() {
+        if (!this.isEnabled) {
+            return;
+        }
+        for (TypedCache<?> cache : this.caches.values()) {
+            cache.flush();
+        }
+    }
+
     /**
      * Forces immediate save of all cached objects.
      * Should be called during plugin shutdown.
@@ -293,6 +303,8 @@ public class DataBaseManager implements StorageManager {
     @Override
     public void markAllBlocksAsReverted() {
         if (this.isEnabled) {
+            // Rows still buffered would otherwise be written afterwards as active, undoing the clear.
+            this.getCache(BlockHistory.class).flush();
             this.queries().markAllBlocksAsReverted();
         }
     }
@@ -300,6 +312,7 @@ public class DataBaseManager implements StorageManager {
     @Override
     public void markAllEntitiesAsReverted() {
         if (this.isEnabled) {
+            this.getCache(EntityHistory.class).flush();
             this.queries().markAllEntitiesAsReverted();
         }
     }
