@@ -53,6 +53,11 @@ public class WorldConverterManager implements Listener {
     private final Set<CompletableFuture<Void>> conversionTasks = ConcurrentHashMap.newKeySet();
     private final StorageManager storageManager;
     private final ServerProfile serverProfile;
+    /**
+     * Which world conversion run is current. Cancelling a run's futures does not unschedule the chunk tasks it has
+     * already queued, so each task checks this instead and does nothing once its run has been replaced.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger currentRun = new java.util.concurrent.atomic.AtomicInteger();
 
     public WorldConverterManager(CraftEngineConverter plugin) {
         this.placementTracker = plugin.getPlacementTracker();
@@ -236,6 +241,7 @@ public class WorldConverterManager implements Listener {
         }
 
         List<CompletableFuture<Void>> schedulingFutures = new ArrayList<>();
+        int run = this.currentRun.get();
 
         for (int i = 0; i < allChunks.size(); i++) {
             ChunkPosition position = allChunks.get(i);
@@ -245,6 +251,9 @@ public class WorldConverterManager implements Listener {
             // Each chunk is scanned on the thread that owns it. On Folia, reading a chunk's entities or blocks from
             // the global scheduler throws.
             CompletableFuture<Void> scheduledTask = this.foliaCompatibilityManager.runAtLocationLaterComplatable(anchor, () -> {
+                if (run != this.currentRun.get()) {
+                    return;
+                }
                 try {
                     if (!position.world().isChunkLoaded(position.x(), position.z())) {
                         if (progressBar != null) {
@@ -347,6 +356,7 @@ public class WorldConverterManager implements Listener {
      * Cancel all pending conversion tasks
      */
     public void cancelAllConversions() {
+        this.currentRun.incrementAndGet();
         for (CompletableFuture<Void> task : this.conversionTasks) {
             if (task != null) {
                 try {

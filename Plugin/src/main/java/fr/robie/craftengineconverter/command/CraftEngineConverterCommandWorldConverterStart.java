@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
 public class CraftEngineConverterCommandWorldConverterStart extends SubCommand<CraftEngineConverter> {
     private final MessageFormatter<CraftEngineConverterPlugin, ?> messageFormatter;
     private CompletableFuture<Void> currentConversion = null;
+    private BukkitProgressBar currentProgressBar = null;
 
     public CraftEngineConverterCommandWorldConverterStart(CraftEngineConverter plugin) {
         super(plugin, "start");
@@ -33,12 +34,6 @@ public class CraftEngineConverterCommandWorldConverterStart extends SubCommand<C
         this.setPermission(Permission.COMMAND_WORLDCONVERTER_START.asPermission());
         this.addFlag("force");
         this.addFlag(Flags.intFlag("chunks-per-tick", 1, 100).defaultTo(10));
-    }
-
-    public void onDisable() {
-        if (this.currentConversion != null && !this.currentConversion.isDone()) {
-            this.currentConversion.cancel(true);
-        }
     }
 
     @Override
@@ -55,8 +50,12 @@ public class CraftEngineConverterCommandWorldConverterStart extends SubCommand<C
 
         if (forceConversion && this.currentConversion != null && !this.currentConversion.isDone()) {
             this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__FORCE_STOPPING, sender);
+            // Stops the chunk tasks the old run already queued, not just the futures waiting on them.
             worldConverterManager.cancelAllConversions();
             this.currentConversion.cancel(true);
+            if (this.currentProgressBar != null) {
+                this.currentProgressBar.stop();
+            }
         }
 
         int chunksPerTick = commandDispatch.getFlagValue("chunks-per-tick", Integer.class);
@@ -83,6 +82,7 @@ public class CraftEngineConverterCommandWorldConverterStart extends SubCommand<C
         long startTime = System.currentTimeMillis();
 
         progressBar.start();
+        this.currentProgressBar = progressBar;
 
         worldConverterManager.clearProcessedChunks();
 
