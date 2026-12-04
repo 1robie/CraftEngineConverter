@@ -272,10 +272,12 @@ public class NexoItemConverter extends ItemConverter {
                 continue;
             }
 
+            // Any number: YAML loads "amount: 5" as an Integer, which a Double check silently skipped.
             Object rawAmount = attributeModifier.get("amount");
-            if (!(rawAmount instanceof Double amount)) {
+            if (!(rawAmount instanceof Number numberAmount)) {
                 continue;
             }
+            double amount = numberAmount.doubleValue();
 
             Object rawOperation = attributeModifier.get("operation");
             net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation operation;
@@ -324,7 +326,8 @@ public class NexoItemConverter extends ItemConverter {
             }
             AttributeModifier.Display display = null;
             Object rawDisplay = attributeModifier.get("display");
-            if (rawDisplay instanceof Map<?, ?> displayMap) {
+            Map<?, ?> displayMap = asMap(rawDisplay);
+            if (displayMap != null) {
                 Object typeObj = displayMap.get("type");
                 Object textObj = displayMap.get("text");
                 if (typeObj instanceof String typeStr && textObj instanceof String textStr) {
@@ -877,14 +880,16 @@ public class NexoItemConverter extends ItemConverter {
         for (var dr : nexoBlocksAttacksSection.getMapList("damage_reductions")) {
             Object baseObj = dr.get("base");
             Object factorObj = dr.get("factor");
-            if (!(baseObj instanceof Double base) || !(factorObj instanceof Double factor)) {
+            if (!(baseObj instanceof Number baseNumber) || !(factorObj instanceof Number factorNumber)) {
                 continue;
             }
+            double base = baseNumber.doubleValue();
+            double factor = factorNumber.doubleValue();
 
             double horizontalBlockingAngle = 90;
             Object angleObj = dr.get("horizontal_blocking");
-            if (angleObj instanceof Double angleDouble) {
-                horizontalBlockingAngle = angleDouble;
+            if (angleObj instanceof Number angleNumber) {
+                horizontalBlockingAngle = angleNumber.doubleValue();
             }
 
             List<String> types = new ArrayList<>();
@@ -2722,6 +2727,21 @@ public class NexoItemConverter extends ItemConverter {
             case "WEST" -> Direction.WEST;
             default -> Direction.UP;
         };
+    }
+
+    /**
+     * A nested map read out of {@code getMapList}. Depending on how the file was loaded it is either a plain map or a
+     * configuration section, and checking only for {@code Map} dropped the section form without a word.
+     */
+    @Nullable
+    private static Map<?, ?> asMap(@Nullable Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return map;
+        }
+        if (value instanceof ConfigurationSection section) {
+            return section.getValues(false);
+        }
+        return null;
     }
 
     private List<ItemLoot> parseItemLoots(List<Map<?, ?>> loots) {
