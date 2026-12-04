@@ -1225,21 +1225,30 @@ public class NexoItemConverter extends ItemConverter {
     private void convertModelWithoutParent(ConfigurationSection packSection) {
         String modelPath = packSection.getString("model");
         if (!this.isValidString(modelPath)) {
-            if (this.craftEngineItemsConfiguration.getMaterial() == Material.ELYTRA) {
+            // Nexo 1.30 keeps CustomArmor at the item's top level and migrates the older Pack.CustomArmor there.
+            ConfigurationSection customArmorSection = this.nexoItemSection.isConfigurationSection("CustomArmor")
+                    ? this.nexoItemSection.getConfigurationSection("CustomArmor")
+                    : packSection.getConfigurationSection("CustomArmor");
+            boolean customElytra = this.isNotNull(customArmorSection) && customArmorSection.contains("elytra");
+            if (this.craftEngineItemsConfiguration.getMaterial() == Material.ELYTRA && !customElytra) {
                 this.buildElytraModel(packSection);
             }
-            if (packSection.isConfigurationSection("CustomArmor")) {
-                ConfigurationSection customArmorSection = packSection.getConfigurationSection("CustomArmor");
+            if (this.isNotNull(customArmorSection)) {
                 ConfigurationSection fileEquipementsSection = this.getEquipmentsSection();
 
-                String assetId = this.determineAssetId(packSection, List.of("_wolf_armor", "_llama_armor", "_horse_armor", "_nautilus_armor"));
+                // CustomArmor.id names the set: every piece sharing it shares one nexo:<id> equipment model, so
+                // the layers only need defining on one of them.
+                String customArmorId = customArmorSection.getString("id");
+                String assetId = this.isValidString(customArmorId)
+                        ? (customArmorId.contains(":") ? customArmorId : "nexo:" + customArmorId).toLowerCase(Locale.ROOT)
+                        : this.determineAssetId(packSection, List.of("_wolf_armor", "_llama_armor", "_horse_armor", "_nautilus_armor"));
 
-                if (this.isNotNull(customArmorSection) && this.isNotNull(assetId)) {
+                if (this.isNotNull(assetId)) {
                     Set<String> keys = customArmorSection.getKeys(false);
                     Map<String, Set<Tuple<String>>> equipmentLayers = new HashMap<>();
 
                     for (String key : keys) {
-                        if (key.equals("harness")) {
+                        if (key.equals("harness") || key.equals("id")) {
                             continue;
                         }
                         String val = switch (key) {
@@ -1249,11 +1258,21 @@ public class NexoItemConverter extends ItemConverter {
                             case "nautilus_armor" -> "nautilus-body";
                             case "layer1" -> "humanoid";
                             case "layer2" -> "humanoid-leggings";
+                            case "elytra" -> "wings";
                             default -> key;
                         };
                         equipmentLayers.computeIfAbsent(val, k -> new HashSet<>()).add(new Tuple<>(key, val));
                     }
 
+                    if (equipmentLayers.isEmpty() && this.isValidString(customArmorId)) {
+                        // A piece of a set whose layers another item defines: it only points at the shared model.
+                        this.craftEngineItemsConfiguration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.settings.EquippableConfiguration(assetId, (EquipmentSlot) null));
+                        String texturePath = packSection.getString("texture");
+                        if (this.isValidString(texturePath)) {
+                            this.craftEngineItemsConfiguration.setModelConfiguration(this.buildSimpleModel("minecraft:item/generated", this.namespaced(texturePath)));
+                        }
+                        return;
+                    }
                     if (!equipmentLayers.isEmpty()) {
                         List<ArmorConverter> convertersToProcess = Configuration.get(Keys.ARMOR_CONVERTER_TYPE).getComposition();
                         Map<ArmorConverter, ConfigurationSection> converterSections = ArmorConverter.createArmorConverterSections(fileEquipementsSection, assetId);
@@ -1325,7 +1344,7 @@ public class NexoItemConverter extends ItemConverter {
             if (this.itemId.endsWith("_helmet") || this.itemId.endsWith("_chestplate") || this.itemId.endsWith("_leggings") || this.itemId.endsWith("_boots")) {
                 String texturePath = packSection.getString("texture");
                 String modelTexturePath = packSection.getString("model");
-                if (this.isValidString(texturePath) && this.isNull(modelTexturePath) && !packSection.isConfigurationSection("CustomArmor")) {
+                if (this.isValidString(texturePath) && this.isNull(modelTexturePath) && this.isNull(customArmorSection)) {
                     String namespacedTexturePath = this.namespaced(texturePath);
                     ConfigurationSection fileEquipementsSection = this.getEquipmentsSection();
 
