@@ -556,10 +556,34 @@ public class IAItemsConverter extends ItemConverter {
         if (!this.isValidString(assetId) && !this.iaItemSection.contains("specific_properties.armor.custom_armor")) {
             assetId = equipmentSection.getString("legacy_armor_rendering_id");
         }
+        // ItemsAdder's equippable extras. Only the asset id and slot were read, so a custom equip sound, the entities
+        // allowed to wear it, a camera overlay, and the dispensable/swappable/damage_on_hurt flags were all lost, and
+        // equipment without an id (a hat with only a sound, say) got no equippable at all.
+        String equipSound = equipmentSection.getString("sound", "item.armor.equip_generic");
+        List<String> allowedEntities = equipmentSection.getStringList("allowed_entities").stream()
+                .map(entity -> this.namespaced(entity.toLowerCase(Locale.ROOT), "minecraft"))
+                .toList();
+        String cameraOverlay = equipmentSection.getString("camera_overlay_id");
+        if (this.isValidString(cameraOverlay)) {
+            cameraOverlay = this.namespaced(cameraOverlay, this.namespace);
+        }
+        boolean hasExtras = equipmentSection.contains("sound") || !allowedEntities.isEmpty() || this.isValidString(cameraOverlay)
+                || equipmentSection.contains("dispensable") || equipmentSection.contains("swappable")
+                || equipmentSection.contains("damage_on_hurt");
         if (this.isValidString(assetId)) {
             assetId = this.namespaced(assetId, this.namespace);
             this.setAssetId(assetId);
-            this.craftEngineItemsConfiguration.addItemConfiguration(new EquippableConfiguration(assetId, equipmentSlot));
+        }
+        if (this.isValidString(assetId) || (hasExtras && equipmentSlot != null)) {
+            this.craftEngineItemsConfiguration.addItemConfiguration(new EquippableConfiguration(equipmentSlot, equipSound,
+                    this.isValidString(assetId) ? assetId : null, allowedEntities.isEmpty() ? null : allowedEntities,
+                    equipmentSection.getBoolean("dispensable", true), equipmentSection.getBoolean("swappable", true),
+                    equipmentSection.getBoolean("damage_on_hurt", true), false, cameraOverlay, false,
+                    "item.shears.snip", null));
+        }
+        if (equipmentSection.getBoolean("glider", false)) {
+            this.craftEngineItemsConfiguration.addItemConfiguration(
+                    new fr.robie.craftengineconverter.api.configuration.item.components.GliderConfiguration(true));
         }
         // Attributes apply with or without an equipment model.
         this.applySlotAttributeModifiers(equipmentSection, equipmentSlot);
