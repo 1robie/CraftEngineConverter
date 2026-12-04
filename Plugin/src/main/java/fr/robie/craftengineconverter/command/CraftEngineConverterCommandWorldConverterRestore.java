@@ -6,6 +6,7 @@ import fr.robie.craftengineconverter.api.database.StorageManager;
 import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.history.BlockHistory;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
+import fr.robie.craftengineconverter.api.manager.FoliaCompatibilityManager;
 import fr.robie.craftengineconverter.api.profile.ServerProfile;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.common.permission.Permission;
@@ -27,7 +28,10 @@ import org.bukkit.entity.EntitySnapshot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand<CraftEngineConverter> {
@@ -35,6 +39,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
     private static final int PAGE_SIZE = 50;
 
     private final MessageFormatter<CraftEngineConverterPlugin, ?> messageFormatter;
+    private final AtomicBoolean running = new AtomicBoolean();
 
     public CraftEngineConverterCommandWorldConverterRestore(CraftEngineConverter plugin) {
         super(plugin, "restore", "r");
@@ -106,6 +111,13 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
             return CommandResultType.SUCCESS;
         }
 
+        // Two restores at once would read the same pages before either marked them reverted, and spawn every
+        // entity twice.
+        if (!this.running.compareAndSet(false, true)) {
+            sender.sendMessage("A restore is already running; wait for it to finish.");
+            return CommandResultType.SUCCESS;
+        }
+
         this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__RESTORE__ALL__START, sender, builder.build());
 
         Progress progress = new Progress(System.currentTimeMillis());
@@ -129,14 +141,18 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
      * The pages are read as the restore goes rather than up front. Reading them all first meant holding every record
      * in memory at once - on a world-sized conversion, more than the index it replaced - and scheduling one task per
      * fifty rows before any work began, which for a million blocks is twenty thousand tasks queued in advance.
+     * <p>
+     * Each row is restored on the thread that owns its chunk. On Folia that is the chunk's region; touching a chunk
+     * from anywhere else throws, which used to stop a restore after its first page.
      */
     private void restoreBlockPage(CommandSender sender, Placeholder.Builder builder, Progress progress, long afterId) {
         StorageManager storage = this.plugin.getStorageManager();
         ServerProfile serverProfile = this.plugin.getServerProfile();
+        FoliaCompatibilityManager scheduler = this.plugin.getFoliaCompatibilityManager();
 
         // Read off the main thread: a page per tick against a remote database would otherwise stall the server for
         // a round trip every tick, for as long as the restore runs.
-        this.plugin.getFoliaCompatibilityManager().runAsync(() -> {
+        scheduler.runAsync(() -> this.guard(() -> {
             if (afterId == 0L) {
                 // History is buffered for up to a minute before it is written; without this, a restore run soon
                 // after a conversion reads none of it and leaves those blocks converted.
@@ -148,27 +164,22 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                 return;
             }
 
-            this.plugin.getFoliaCompatibilityManager().runLater(() -> {
-                List<Long> restoredIds = new ArrayList<>(page.size());
-                long lastId = afterId;
+            List<Long> restoredIds = Collections.synchronizedList(new ArrayList<>(page.size()));
+            List<CompletableFuture<Void>> tasks = new ArrayList<>(page.size());
+            long lastId = afterId;
+            for (BlockHistory history : page) {
+                progress.seenBlocks().incrementAndGet();
+                if (history.getId() != null) {
+                    lastId = Math.max(lastId, history.getId());
+                }
 
-                for (BlockHistory history : page) {
-                    progress.seenBlocks().incrementAndGet();
-                    if (history.getId() != null) {
-                        lastId = history.getId();
-                    }
+                World world = Bukkit.getWorld(history.getWorldName());
+                if (world == null) {
+                    continue;
+                }
 
-                    World world = Bukkit.getWorld(history.getWorldName());
-                    if (world == null) {
-                        continue;
-                    }
-
-                    org.bukkit.Chunk chunk = world.getChunkAt(history.getChunkX(), history.getChunkZ());
-                    if (!chunk.isLoaded()) {
-                        chunk.load();
-                    }
-
-                    Location location = new Location(world, history.getBlockX(), history.getBlockY(), history.getBlockZ());
+                Location location = new Location(world, history.getBlockX(), history.getBlockY(), history.getBlockZ());
+                tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
                     try {
                         this.restoreBlock(location, history);
                         serverProfile.forgetBlock(history);
@@ -179,50 +190,48 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                     } catch (Exception e) {
                         Logger.error("Failed to restore block at " + location, e);
                     }
-                }
+                }, 1L));
+            }
 
-                // A page that restored nothing would otherwise be read for ever, since nothing was marked reverted.
-                long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
-                this.plugin.getFoliaCompatibilityManager().runAsync(() -> {
-                    storage.markBlocksAsReverted(restoredIds);
-                    this.restoreBlockPage(sender, builder, progress, nextId);
-                });
-            }, 1L);
-        });
+            // A page that restored nothing would otherwise be read for ever, since nothing was marked reverted.
+            long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
+            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
+                    scheduler.runAsync(() -> this.guard(() -> {
+                        storage.markBlocksAsReverted(restoredIds);
+                        this.restoreBlockPage(sender, builder, progress, nextId);
+                    })));
+        }));
     }
 
     private void restoreEntityPage(CommandSender sender, Placeholder.Builder builder, Progress progress, long afterId) {
         StorageManager storage = this.plugin.getStorageManager();
         ServerProfile serverProfile = this.plugin.getServerProfile();
+        FoliaCompatibilityManager scheduler = this.plugin.getFoliaCompatibilityManager();
 
-        this.plugin.getFoliaCompatibilityManager().runAsync(() -> {
+        scheduler.runAsync(() -> this.guard(() -> {
             List<EntityHistory> page = storage.nextActiveEntityPage(afterId, PAGE_SIZE);
             if (page.isEmpty()) {
-                this.plugin.getFoliaCompatibilityManager().runNextTick(() -> this.reportComplete(sender, builder, progress));
+                this.running.set(false);
+                scheduler.runNextTick(() -> this.reportComplete(sender, builder, progress));
                 return;
             }
 
-            this.plugin.getFoliaCompatibilityManager().runLater(() -> {
-                List<Long> restoredIds = new ArrayList<>(page.size());
-                long lastId = afterId;
+            List<Long> restoredIds = Collections.synchronizedList(new ArrayList<>(page.size()));
+            List<CompletableFuture<Void>> tasks = new ArrayList<>(page.size());
+            long lastId = afterId;
+            for (EntityHistory entityHistory : page) {
+                progress.seenEntities().incrementAndGet();
+                if (entityHistory.getId() != null) {
+                    lastId = Math.max(lastId, entityHistory.getId());
+                }
 
-                for (EntityHistory entityHistory : page) {
-                    progress.seenEntities().incrementAndGet();
-                    if (entityHistory.getId() != null) {
-                        lastId = entityHistory.getId();
-                    }
+                Location location = entityHistory.getLocation();
+                if (location == null || location.getWorld() == null) {
+                    continue;
+                }
 
-                    Location location = entityHistory.getLocation();
-                    if (location == null || location.getWorld() == null) {
-                        continue;
-                    }
-
-                    location.getWorld().getNearbyEntities(location, 1, 1, 1).forEach(entity -> {
-                        if (CraftEngineFurniture.isFurniture(entity)) {
-                            CraftEngineFurniture.remove(entity);
-                        }
-                    });
-
+                tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
+                    this.removeConvertedFurniture(location);
                     try {
                         EntitySnapshot entitySnapshot = Bukkit.getEntityFactory().createEntitySnapshot(entityHistory.getNbt());
                         entitySnapshot.createEntity(location);
@@ -235,15 +244,34 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                     } catch (Exception e) {
                         Logger.error("Failed to restore entity at " + location, e);
                     }
-                }
+                }, 1L));
+            }
 
-                long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
-                this.plugin.getFoliaCompatibilityManager().runAsync(() -> {
-                    storage.markEntitiesAsReverted(restoredIds);
-                    this.restoreEntityPage(sender, builder, progress, nextId);
-                });
-            }, 1L);
+            long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
+            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
+                    scheduler.runAsync(() -> this.guard(() -> {
+                        storage.markEntitiesAsReverted(restoredIds);
+                        this.restoreEntityPage(sender, builder, progress, nextId);
+                    })));
+        }));
+    }
+
+    private void removeConvertedFurniture(Location location) {
+        location.getWorld().getNearbyEntities(location, 1, 1, 1).forEach(entity -> {
+            if (CraftEngineFurniture.isFurniture(entity)) {
+                CraftEngineFurniture.remove(entity);
+            }
         });
+    }
+
+    /** Runs one step of a restore; if it fails, the restore ends and can be started again. */
+    private void guard(Runnable step) {
+        try {
+            step.run();
+        } catch (Throwable throwable) {
+            this.running.set(false);
+            Logger.error("The restore stopped on an error; run it again to restore what is left", throwable);
+        }
     }
 
     private void reportComplete(CommandSender sender, Placeholder.Builder builder, Progress progress) {

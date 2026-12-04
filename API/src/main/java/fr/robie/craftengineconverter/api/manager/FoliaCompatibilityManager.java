@@ -190,6 +190,28 @@ public record FoliaCompatibilityManager(FoliaLib foliaLib) {
     }
 
     /**
+     * Runs a task on the thread that owns {@code location} (its region on Folia, the main thread elsewhere) and
+     * completes once it has run. The future completes even when the task throws; the error is logged, so a chain
+     * waiting on it cannot stall for ever.
+     */
+    public CompletableFuture<Void> runAtLocationComplatable(Location location, Runnable task) {
+        return this.foliaLib.getScheduler().runAtLocation(location, wrappedTask -> runLogged(task));
+    }
+
+    /** As {@link #runAtLocationComplatable(Location, Runnable)}, after {@code delay} ticks. */
+    public CompletableFuture<Void> runAtLocationLaterComplatable(Location location, Runnable task, long delay) {
+        return this.foliaLib.getScheduler().runAtLocationLater(location, wrappedTask -> runLogged(task), delay);
+    }
+
+    private static void runLogged(Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable throwable) {
+            fr.robie.messageflow.logger.Logger.error("A scheduled region task failed", throwable);
+        }
+    }
+
+    /**
      * Run a task for a specific entity.
      * On Folia: Uses EntityScheduler for the entity
      * On Paper/Spigot: Uses main thread scheduler
