@@ -709,7 +709,7 @@ public class IAItemsConverter extends ItemConverter {
         SimpleModelConfiguration simpleModelConfiguration = this.createCubeModelTemplate(faceTextureMap);
         this.craftEngineItemsConfiguration.setModelConfiguration(simpleModelConfiguration);
 
-        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
         blockConfiguration.setStateBlock(
                 new PillarBlockState(
@@ -734,7 +734,7 @@ public class IAItemsConverter extends ItemConverter {
         SimpleModelConfiguration simpleModelConfiguration = this.createCubeModelTemplate(faceTextureMap);
         this.craftEngineItemsConfiguration.setModelConfiguration(simpleModelConfiguration);
 
-        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
         blockConfiguration.setStateBlock(new DirectionalBlockState(
                 Plugins.ITEMS_ADDER,
@@ -755,7 +755,7 @@ public class IAItemsConverter extends ItemConverter {
         SimpleModelConfiguration simpleModelConfiguration = this.createCubeModelTemplate(faceTextureMap);
         this.craftEngineItemsConfiguration.setModelConfiguration(simpleModelConfiguration);
 
-        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
         blockConfiguration.setStateBlock(new HorizontalFacingBlockState(
                 Plugins.ITEMS_ADDER,
@@ -868,15 +868,27 @@ public class IAItemsConverter extends ItemConverter {
         this.handleSimpleModelPath(modelPath);
     }
 
+    /**
+     * A block carrying the item's {@code specific_properties.block} settings: hardness, blast resistance, light,
+     * sounds and liquid placement. Every directional mode needs these as much as a plain block does; the ALL, LOG,
+     * FURNACE and DROPPER modes used to build a bare block and silently fall back to CraftEngine's defaults.
+     */
+    private BlockConfiguration newConfiguredBlock() {
+        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
+        ConfigurationSection blockSection = this.iaItemSection.getConfigurationSection("specific_properties.block");
+        if (this.isNotNull(blockSection)) {
+            BlockSettings blockSettings = blockConfiguration.getBlockSettings();
+            this.configureBlockProperties(blockSection, blockSettings);
+            this.configureBlockSounds(blockSection, blockSettings);
+            this.configureLiquidPlacement(blockSection, blockConfiguration);
+        }
+        return blockConfiguration;
+    }
+
     private void handleBlockItem(ConfigurationSection resourceSection, ConfigurationSection blockSection) {
         IAPlacedModelTypes placedModelType = this.getPlacedModelType(blockSection);
 
-        BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
-        BlockSettings blockSettings = blockConfiguration.getBlockSettings();
-
-        this.configureBlockProperties(blockSection, blockSettings);
-        this.configureBlockSounds(blockSection, blockSettings);
-        this.configureLiquidPlacement(blockSection, blockConfiguration);
+        BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
         String modelPath = resourceSection.getString("model_path");
         if (!this.isValidString(modelPath)) {
