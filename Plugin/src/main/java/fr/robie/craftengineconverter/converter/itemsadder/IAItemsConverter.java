@@ -41,6 +41,7 @@ import fr.robie.craftengineconverter.api.configuration.item.settings.EquippableC
 import fr.robie.craftengineconverter.api.configuration.item.settings.FuelTimeSettingConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.settings.GlowDropColorConfiguration;
 import fr.robie.craftengineconverter.api.enums.ComponentFlag;
+import fr.robie.craftengineconverter.api.enums.item.component.ConsumableAnimation;
 import fr.robie.craftengineconverter.api.enums.CraftEngineBlockState;
 import fr.robie.craftengineconverter.api.enums.ItemDisplayType;
 import fr.robie.craftengineconverter.api.enums.Plugins;
@@ -524,8 +525,26 @@ public class IAItemsConverter extends ItemConverter {
             int nutrition = consumableSection.getInt("nutrition", -1);
             float saturation = (float) consumableSection.getDouble("saturation", consumableSection.getDouble("saturation_modifier", -1.0));
             if (nutrition >= 0 && saturation >= 0) {
-                this.craftEngineItemsConfiguration.addItemConfiguration(new FoodConfiguration(nutrition, saturation));
+                this.craftEngineItemsConfiguration.addItemConfiguration(
+                        new FoodConfiguration(nutrition, saturation, consumableSection.getBoolean("can_always_eat", false)));
             }
+            // ItemsAdder builds the consumable component from the same section: consume_seconds (or eat_seconds,
+            // 2 by default), animation, sound and particles. None of it was converted, so custom food ate at the
+            // vanilla speed, with the eating animation and sound, and a non-food material could not be eaten.
+            ConsumableAnimation animation = ConsumableAnimation.EAT;
+            String animationName = consumableSection.getString("animation");
+            if (this.isValidString(animationName)) {
+                try {
+                    animation = ConsumableAnimation.valueOf(animationName.toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException e) {
+                    this.reportUnsupported("consumable.animation." + animationName);
+                }
+            }
+            this.craftEngineItemsConfiguration.addItemConfiguration(new ConsumableConfiguration(
+                    consumableSection.getString("sound", "entity.generic.eat"),
+                    consumableSection.getBoolean("particles", true),
+                    consumableSection.getInt("consume_seconds", consumableSection.getInt("eat_seconds", 2)),
+                    animation, List.of()));
         }
     }
 
