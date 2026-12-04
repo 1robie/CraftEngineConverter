@@ -875,7 +875,7 @@ public class NexoItemConverter extends ItemConverter {
         double blockDelay = nexoBlocksAttacksSection.getDouble("block_delay", 0);
         double disableCooldownScale = nexoBlocksAttacksSection.getDouble("disable_cooldown_scale", 1);
         String blockSound = nexoBlocksAttacksSection.getString("block_sound");
-        String disabledSound = nexoBlocksAttacksSection.getString("disabled_sound");
+        String disabledSound = nexoBlocksAttacksSection.getString("disable_sound", nexoBlocksAttacksSection.getString("disabled_sound"));
         String bypassedBy = nexoBlocksAttacksSection.getString("bypassed_by");
 
         fr.robie.craftengineconverter.api.configuration.item.components.BlocksAttacksConfiguration.ItemDamage itemDamage = new fr.robie.craftengineconverter.api.configuration.item.components.BlocksAttacksConfiguration.ItemDamage(
@@ -901,7 +901,8 @@ public class NexoItemConverter extends ItemConverter {
             }
 
             List<String> types = new ArrayList<>();
-            Object typesObj = dr.get("types");
+            // Nexo's key is type, one damage type or a list; types is kept for configs that used it.
+            Object typesObj = dr.containsKey("type") ? dr.get("type") : dr.get("types");
             if (typesObj instanceof List<?> list) {
                 //noinspection unchecked
                 types.addAll((List<String>) list);
