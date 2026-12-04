@@ -67,6 +67,7 @@ import org.bukkit.block.BlockFace;
 import fr.robie.yamllibrary.file.YamlConfiguration;
 import org.bukkit.inventory.ItemFlag;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
@@ -948,20 +949,34 @@ public class IAItemsConverter extends ItemConverter {
         List<String> breakToolsWhiteList = iaBlockSection.getStringList("break_tools_whitelist");
     }
 
+    /**
+     * ItemsAdder documents block sounds as {@code sound.<event>.name} (singular {@code sound}, with volume and pitch
+     * beside the name), under the block section or {@code behaviours.block}. Only the older {@code sounds.<event>:
+     * <id>} form was read, so blocks written the documented way kept CraftEngine's default sounds. Both are read.
+     */
     private void configureBlockSounds(ConfigurationSection blockSection, BlockSettings blockSettings) {
-        ConfigurationSection soundSection = blockSection.getConfigurationSection("sounds");
-        if (this.isNotNull(soundSection)) {
-            String fallSound = soundSection.getString("fall");
-            blockSettings.setFallSound(fallSound);
-            String hitSound = soundSection.getString("hit");
-            blockSettings.setHitSound(hitSound);
-            String breakSound = soundSection.getString("break");
-            blockSettings.setBreakSound(breakSound);
-            String stepSound = soundSection.getString("step");
-            blockSettings.setStepSound(stepSound);
-            String placeSound = soundSection.getString("place");
-            blockSettings.setPlaceSound(placeSound);
+        ConfigurationSection soundSection = blockSection.getConfigurationSection("sound");
+        if (soundSection == null) {
+            soundSection = blockSection.getConfigurationSection("sounds");
         }
+        if (soundSection == null) {
+            soundSection = this.iaItemSection.getConfigurationSection("behaviours.block.sound");
+        }
+        if (this.isNotNull(soundSection)) {
+            blockSettings.setFallSound(this.blockSound(soundSection, "fall"));
+            blockSettings.setHitSound(this.blockSound(soundSection, "hit"));
+            blockSettings.setBreakSound(this.blockSound(soundSection, "break"));
+            blockSettings.setStepSound(this.blockSound(soundSection, "step"));
+            blockSettings.setPlaceSound(this.blockSound(soundSection, "place"));
+        }
+    }
+
+    @Nullable
+    private String blockSound(ConfigurationSection soundSection, String event) {
+        if (soundSection.isConfigurationSection(event)) {
+            return soundSection.getString(event + ".name");
+        }
+        return soundSection.getString(event);
     }
 
     private void configureLiquidPlacement(ConfigurationSection blockSection, BlockConfiguration blockConfiguration) {
