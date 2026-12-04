@@ -138,7 +138,84 @@ public class IAConverter extends Converter {
         }
     }
 
+    private static String iaNamespace(ConfigFile configFile) {
+        return configFile.config().getString("info.namespace", configFile.sourceFile().getName().replace(".yml", ""));
+    }
+
+    /**
+     * The items ItemsAdder loads from each file, with every {@code variant_of} already merged onto its template.
+     * ItemsAdder skips items with {@code enabled: false} and items marked {@code template: true}; both were converted
+     * as real items. A variant is a copy of its template with the variant's own keys laid over it, and when the
+     * merge leaves both a texture and a model, the model wins.
+     */
+    private Map<ConfigFile, Map<String, ConfigurationSection>> loadableIaItems(Collection<ConfigFile> files) {
+        Map<String, ConfigurationSection> templates = new HashMap<>();
+        for (ConfigFile configFile : files) {
+            ConfigurationSection items = configFile.config().getConfigurationSection("items");
+            if (items == null) {
+                continue;
+            }
+            for (String rawItemId : items.getKeys(false)) {
+                ConfigurationSection item = items.getConfigurationSection(rawItemId);
+                if (item != null && item.getBoolean("template", false)) {
+                    templates.put(iaNamespace(configFile) + ":" + rawItemId, item);
+                }
+            }
+        }
+
+        Map<ConfigFile, Map<String, ConfigurationSection>> loadable = new HashMap<>();
+        for (ConfigFile configFile : files) {
+            Map<String, ConfigurationSection> fileItems = new LinkedHashMap<>();
+            loadable.put(configFile, fileItems);
+            ConfigurationSection items = configFile.config().getConfigurationSection("items");
+            if (items == null) {
+                continue;
+            }
+            String namespace = iaNamespace(configFile);
+            for (String rawItemId : items.getKeys(false)) {
+                ConfigurationSection item = items.getConfigurationSection(rawItemId);
+                if (item == null || !item.getBoolean("enabled", true) || item.getBoolean("template", false)) {
+                    continue;
+                }
+                String variantOf = item.getString("variant_of");
+                if (this.isValidString(variantOf)) {
+                    String templateId = variantOf.contains(":") ? variantOf : namespace + ":" + variantOf;
+                    ConfigurationSection template = templates.get(templateId);
+                    if (template == null) {
+                        Logger.warn("Item " + namespace + ":" + rawItemId + " in " + configFile.sourceFile().getName()
+                                + " was skipped: unknown template '" + variantOf + "'.");
+                        continue;
+                    }
+                    item = mergeIaVariant(template, item);
+                }
+                fileItems.put(rawItemId, item);
+            }
+        }
+        return loadable;
+    }
+
+    private static ConfigurationSection mergeIaVariant(ConfigurationSection template, ConfigurationSection variant) {
+        YamlConfiguration merged = new YamlConfiguration();
+        for (ConfigurationSection source : List.of(template, variant)) {
+            for (String key : source.getKeys(true)) {
+                if (!source.isConfigurationSection(key)) {
+                    merged.set(key, source.get(key));
+                }
+            }
+        }
+        merged.set("template", null);
+        merged.set("variant_of", null);
+        boolean hasTexture = merged.contains("graphics.texture") || merged.contains("graphics.textures");
+        boolean hasModel = merged.contains("graphics.model") || merged.contains("graphics.models");
+        if (hasTexture && hasModel) {
+            merged.set("graphics.texture", null);
+            merged.set("graphics.textures", null);
+        }
+        return merged;
+    }
+
     private void processItemFiles(Queue<ConfigFile> toConvert, File outputFolder, BukkitProgressBar progressBar) {
+        Map<ConfigFile, Map<String, ConfigurationSection>> loadableItems = this.loadableIaItems(toConvert);
         ItemConversionContext<IAItemsConverter> ctx = new ItemConversionContext<>(
                 new ArrayList<>(toConvert),
                 (configFile, rawItemId, finalItemId, itemSection, convertedConfig) -> {
@@ -159,15 +236,9 @@ public class IAConverter extends Converter {
                         this.logDebug(Message.WARNING__CONVERTER__IA__ITEMS__NO_SECTION, Logger.LogType.WARNING, Placeholder.of("file", configFile.sourceFile().getName()));
                         return Collections.emptySet();
                     }
-                    return originalItems.getKeys(false);
+                    return loadableItems.getOrDefault(configFile, Map.of()).keySet();
                 },
-                (configFile, rawItemId) -> {
-                    ConfigurationSection originalItems = configFile.config().getConfigurationSection("items");
-                    if (this.isNull(originalItems)) {
-                        return null;
-                    }
-                    return originalItems.getConfigurationSection(rawItemId);
-                },
+                (configFile, rawItemId) -> loadableItems.getOrDefault(configFile, Map.of()).get(rawItemId),
                 (configFile, rawItemId) -> configFile.config().getString("info.namespace", configFile.sourceFile().getName().replace(".yml", "")) + ":" + rawItemId
         );
         ctx.scanWithDependencies();
