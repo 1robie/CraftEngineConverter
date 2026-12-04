@@ -486,12 +486,10 @@ public class IAItemsConverter extends ItemConverter {
 
     @Override
     public void convertDropShowName() {
-        ConfigurationSection dropSection = this.iaItemSection.getConfigurationSection("drop");
-        if (this.isNotNull(dropSection)) {
-            boolean showName = dropSection.getBoolean("show_name", true);
-            if (!showName) {
-                this.craftEngineItemsConfiguration.addItemConfiguration(new DropDisplayConfiguration(false));
-            }
+        // ItemsAdder hides the name of a dropped item unless drop.show_name is true; CraftEngine's drop display is
+        // off by default too, so only an explicit true needs writing.
+        if (this.iaItemSection.getBoolean("drop.show_name", false)) {
+            this.craftEngineItemsConfiguration.addItemConfiguration(new DropDisplayConfiguration(true));
         }
     }
 
