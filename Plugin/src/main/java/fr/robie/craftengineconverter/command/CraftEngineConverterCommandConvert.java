@@ -78,10 +78,9 @@ public class CraftEngineConverterCommandConvert extends SubCommand<CraftEngineCo
         }
         this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__THREADS__INFO, sender, Placeholder.of("threads", String.valueOf(threads)));
         Optional<String> optionalPlugin = commandDispatch.getOptionalArgument("plugin", String.class);
-        // Checked before anything shared is reset: the block-state limits belong to the conversion still running.
-        boolean busy = optionalPlugin
-                .map(name -> this.plugin.getConverter(name).map(Converter::isConverting).orElse(false))
-                .orElseGet(() -> this.plugin.getConverters().stream().anyMatch(Converter::isConverting));
+        // Checked before anything shared is reset. The block-state limits are reset for every plugin at once, so
+        // any conversion still running - whichever plugin it is for - would lose its limits mid-run.
+        boolean busy = this.plugin.getConverters().stream().anyMatch(Converter::isConverting);
         if (busy) {
             sender.sendMessage("A conversion is already running; wait for it to finish.");
             return CommandResultType.SUCCESS;
