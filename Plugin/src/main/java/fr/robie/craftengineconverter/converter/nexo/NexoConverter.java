@@ -1081,10 +1081,9 @@ public class NexoConverter extends Converter {
                     bitmap.setFile(this.namespaced(texture));
                 }
 
-                int ascent = imageSection.getInt("ascent", 0);
-                // A glyph that sets no height is 8 pixels tall in Nexo; height 0 is not a usable bitmap. With only an
-                // ascent set, keep the glyph at least that tall, as before.
-                int height = imageSection.getInt("height", ascent > 0 ? ascent : DEFAULT_GLYPH_HEIGHT);
+                // Nexo defaults both to 8, each on its own: an ascent alone does not change the height.
+                int ascent = imageSection.getInt("ascent", DEFAULT_GLYPH_HEIGHT);
+                int height = imageSection.getInt("height", DEFAULT_GLYPH_HEIGHT);
 
                 bitmap.setAscent(ascent).setHeight(height);
 
