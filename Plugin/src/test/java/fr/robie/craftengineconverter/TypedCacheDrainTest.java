@@ -89,4 +89,40 @@ class TypedCacheDrainTest {
         assertTrue(cache.isEmpty());
         assertEquals(700, writes.stream().mapToInt(List::size).sum());
     }
+
+    private record Versioned(String id, int version) {
+    }
+
+    @Test
+    void aValueReplacedWhileItsBatchIsWrittenIsKeptForTheNextWrite() {
+        List<Versioned> written = new ArrayList<>();
+        TypedCache<Versioned>[] holder = new TypedCache[1];
+        holder[0] = new TypedCache<>(Versioned.class, batch -> {
+            written.addAll(batch);
+            // Another thread converts the same block again while this batch is being inserted.
+            if (batch.contains(new Versioned("a", 1))) {
+                holder[0].add(new Versioned("a", 2));
+            }
+        }, 250, Versioned::id);
+        holder[0].add(new Versioned("a", 1));
+
+        holder[0].drain(Integer.MAX_VALUE);
+
+        assertTrue(written.contains(new Versioned("a", 2)), "the newer value must be written, not dropped");
+        assertTrue(holder[0].isEmpty());
+    }
+
+    @Test
+    void flushGivesUpOnAWriteThatKeepsFailingInsteadOfHanging() {
+        TypedCache<Row> cache = new TypedCache<>(Row.class, batch -> {
+            throw new IllegalStateException("database is down");
+        }, 250, Row::id);
+        fill(cache, 10);
+
+        long start = System.nanoTime();
+        cache.flush();
+
+        assertEquals(10, cache.size());
+        assertTrue(System.nanoTime() - start < java.util.concurrent.TimeUnit.SECONDS.toNanos(5), "gave up promptly");
+    }
 }

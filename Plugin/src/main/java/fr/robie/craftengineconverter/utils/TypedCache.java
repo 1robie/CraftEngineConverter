@@ -28,7 +28,10 @@ public class TypedCache<T> {
     private volatile int overflowThreshold = Integer.MAX_VALUE;
     private volatile Runnable overflowHandler;
 
-    private static final int FLUSH_ATTEMPTS = 100;
+    /** How long a flush waits on a drain already in progress, or retries, before giving up. */
+    private static final long FLUSH_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.MINUTES.toNanos(2);
+    /** Consecutive failed writes, with no other drain running, after which a flush stops trying. */
+    private static final int MAX_FLUSH_FAILURES = 5;
     private static final long FLUSH_RETRY_DELAY_MS = 20L;
 
     /**
@@ -122,7 +125,7 @@ public class TypedCache<T> {
         }
 
         List<T> batch = new ArrayList<>();
-        List<String> keysToRemove = new ArrayList<>();
+        List<Map.Entry<String, T>> written = new ArrayList<>();
         int count = 0;
 
         for (Map.Entry<String, T> entry : this.cache.entrySet()) {
@@ -130,7 +133,7 @@ public class TypedCache<T> {
                 break;
             }
             batch.add(entry.getValue());
-            keysToRemove.add(entry.getKey());
+            written.add(Map.entry(entry.getKey(), entry.getValue()));
             count++;
         }
 
@@ -140,7 +143,9 @@ public class TypedCache<T> {
 
         try {
             this.batchProcessor.accept(batch);
-            keysToRemove.forEach(this.cache::remove);
+            // Only remove what was written: an add() under the same key while the batch was being inserted replaced
+            // the value, and that newer value has not been written yet.
+            written.forEach(entry -> this.cache.remove(entry.getKey(), entry.getValue()));
             return batch.size();
         } catch (Exception e) {
             Logger.error(
@@ -155,9 +160,11 @@ public class TypedCache<T> {
      * Writes out everything pending, however long that takes. Called at shutdown, where losing rows is the one
      * outcome worth blocking to avoid.
      * <p>
-     * A scheduled drain may hold the lock when this runs, which is why it retries rather than returning: {@code
+     * A scheduled drain may hold the lock when this runs, which is why it waits rather than returning: {@code
      * drain} declines to run concurrently with itself, and treating that as "nothing left to write" would drop
-     * whatever the other drain had not reached.
+     * whatever the other drain had not reached. That drain can take a while against a remote database (it writes up
+     * to its own cap before letting go), so the wait is bounded by time rather than by a handful of retries. It only
+     * gives up early when the writes themselves keep failing.
      */
     public void flush() {
         if (this.cache.isEmpty()) {
@@ -165,17 +172,26 @@ public class TypedCache<T> {
         }
 
         Logger.info("Flushing " + this.cache.size() + " remaining " + this.type.getSimpleName() + " objects from cache...");
+        long deadline = System.nanoTime() + FLUSH_TIMEOUT_NANOS;
         int written = 0;
-        for (int attempt = 0; attempt < FLUSH_ATTEMPTS && !this.cache.isEmpty(); attempt++) {
+        int failures = 0;
+        while (!this.cache.isEmpty() && System.nanoTime() < deadline && failures < MAX_FLUSH_FAILURES) {
+            boolean otherDrainRunning = this.draining.get();
             int batch = this.drain(Integer.MAX_VALUE);
             written += batch;
-            if (batch == 0 && !this.cache.isEmpty()) {
-                try {
-                    Thread.sleep(FLUSH_RETRY_DELAY_MS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
+            if (batch > 0) {
+                failures = 0;
+                continue;
+            }
+            if (!otherDrainRunning && !this.draining.get() && !this.cache.isEmpty()) {
+                // Nobody else was draining and nothing was written: the batch processor failed.
+                failures++;
+            }
+            try {
+                Thread.sleep(FLUSH_RETRY_DELAY_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
             }
         }
 
