@@ -30,6 +30,7 @@ import fr.robie.craftengineconverter.api.configuration.item.loottables.LootPool;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.LootTable;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.FurnitureItemEntry;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.ItemEntry;
+import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.LootEntry;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.formulas.OreDropsFormula;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.ApplyBonusFunction;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.ExplosionDecayFunction;
@@ -2305,82 +2306,52 @@ public class NexoItemConverter extends ItemConverter {
 
             List<ItemLoot> itemLoots = this.parseItemLoots(loots);
 
-            if (dropSelfWithSilktouch && !fortuneAffectsDrop) {
-                // fortuneAffectsDrop == false && dropSelfWithSilktouch == true
-                LootTable lootTable = new LootTable();
-
-                LootPool pool = new LootPool();
-                pool.addCondition(new EnchantmentCondition("minecraft:silk_touch>=1"));
-                pool.addEntry(new ItemEntry(this.itemId));
-                lootTable.addPool(pool);
-
-                blockConfiguration.setLootConfiguration(lootTable);
-            } else if (!dropSelfWithSilktouch && fortuneAffectsDrop) {
-                // fortuneAffectsDrop == true && dropSelfWithSilktouch == false
-                LootTable lootTable = new LootTable();
-
-                for (ItemLoot loot : itemLoots) {
-                    LootPool fortunePool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
-                    entry.addFunction(new ExplosionDecayFunction());
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    fortunePool.addEntry(entry);
-                    lootTable.addPool(fortunePool);
-                }
-
-                blockConfiguration.setLootConfiguration(lootTable);
-            } else if (dropSelfWithSilktouch) {
-                // fortuneAffectsDrop == true && dropSelfWithSilktouch == true
-                LootTable lootTable = new LootTable();
-
-                LootPool silkTouchPool = new LootPool();
-                silkTouchPool.addCondition(new EnchantmentCondition("minecraft:silk_touch>=1"));
-                silkTouchPool.addEntry(new ItemEntry(this.itemId));
-                lootTable.addPool(silkTouchPool);
-
-                for (ItemLoot loot : itemLoots) {
-                    LootPool fortunePool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    entry.addCondition(new InvertedCondition(new EnchantmentCondition("minecraft:silk_touch>=1")));
-                    entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
-                    entry.addFunction(new ExplosionDecayFunction());
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-                    fortunePool.addEntry(entry);
-                    lootTable.addPool(fortunePool);
-                }
-
-                blockConfiguration.setLootConfiguration(lootTable);
-            } else {
-                // fortuneAffectsDrop == false && dropSelfWithSilktouch == false
-                LootTable lootTable = new LootTable();
-                for (ItemLoot loot : itemLoots) {
-                    LootPool pool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-                    pool.addEntry(entry);
-                    pool.addCondition(new SurvivesExplosionCondition());
-                    lootTable.addPool(pool);
-                }
-                blockConfiguration.setLootConfiguration(lootTable);
-            }
+            blockConfiguration.setLootConfiguration(
+                    this.buildDropTable(dropSelfWithSilktouch, fortuneAffectsDrop, itemLoots, new ItemEntry(this.itemId)));
         }
         this.getCraftEngineItemsConfiguration().addItemConfiguration(blockConfiguration);
+    }
+
+    /**
+     * The loot table for Nexo's {@code drop} section, shared by custom blocks and furniture.
+     * <p>
+     * {@code silktouch} adds a pool that drops the item itself when mined with silk touch; the {@code loots} then
+     * drop only without it. {@code fortune} applies the ore-drops bonus to the loots. Each flag only adds to the
+     * table: with silk touch and no fortune, the loots used to be parsed and then dropped, so mining without silk
+     * touch gave nothing.
+     */
+    private LootTable buildDropTable(boolean silkTouchDropsSelf, boolean fortune, List<ItemLoot> itemLoots, LootEntry self) {
+        LootTable lootTable = new LootTable();
+
+        if (silkTouchDropsSelf) {
+            LootPool silkTouchPool = new LootPool();
+            silkTouchPool.addCondition(new EnchantmentCondition("minecraft:silk_touch>=1"));
+            silkTouchPool.addEntry(self);
+            lootTable.addPool(silkTouchPool);
+        }
+
+        for (ItemLoot loot : itemLoots) {
+            LootPool pool = new LootPool();
+            ItemEntry entry = new ItemEntry(loot.getItemName());
+            if (silkTouchDropsSelf) {
+                entry.addCondition(new InvertedCondition(new EnchantmentCondition("minecraft:silk_touch>=1")));
+            }
+            if (fortune) {
+                entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
+                entry.addFunction(new ExplosionDecayFunction());
+            } else {
+                pool.addCondition(new SurvivesExplosionCondition());
+            }
+            if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
+                entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
+            }
+            if (loot.getProbability() < 1.0f) {
+                entry.addCondition(new RandomCondition(loot.getProbability()));
+            }
+            pool.addEntry(entry);
+            lootTable.addPool(pool);
+        }
+        return lootTable;
     }
 
     /**
@@ -2508,83 +2479,8 @@ public class NexoItemConverter extends ItemConverter {
             if (this.isValidString(minimal_type) || this.isValidString(best_tool)) {
                 Logger.debug(Message.WARNING__FURNITURE__CUSTOM_DROP_CONDITIONS_NOT_SUPPORTED, Placeholder.of("item", this.itemId));
             }
-            if (dropSelfWithSilktouch && !fortuneAffectsDrop) {
-                // fortuneAffectsDrop == false && dropSelfWithSilktouch == true
-                LootTable lootTable = new LootTable();
-
-                LootPool pool = new LootPool();
-                pool.addCondition(new EnchantmentCondition("minecraft:silk_touch>=1"));
-
-                pool.addEntry(new FurnitureItemEntry(this.itemId));
-
-                lootTable.addPool(pool);
-                furnitureConfiguration.setLoot(lootTable);
-            } else if (!dropSelfWithSilktouch && fortuneAffectsDrop) {
-                // fortuneAffectsDrop == true && dropSelfWithSilktouch == false
-                LootTable lootTable = new LootTable();
-
-                for (ItemLoot loot : itemLoots) {
-                    LootPool fortunePool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
-                    entry.addFunction(new ExplosionDecayFunction());
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    fortunePool.addEntry(entry);
-                    lootTable.addPool(fortunePool);
-                }
-
-                furnitureConfiguration.setLoot(lootTable);
-
-            } else if (dropSelfWithSilktouch) {
-                // fortuneAffectsDrop == true && dropSelfWithSilktouch == true
-                LootTable lootTable = new LootTable();
-
-                LootPool silkTouchPool = new LootPool();
-                silkTouchPool.addCondition(new EnchantmentCondition("minecraft:silk_touch>=1"));
-                silkTouchPool.addEntry(new FurnitureItemEntry(this.itemId));
-                lootTable.addPool(silkTouchPool);
-
-                for (ItemLoot loot : itemLoots) {
-                    LootPool fortunePool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    entry.addCondition(new InvertedCondition(new EnchantmentCondition("minecraft:silk_touch>=1")));
-                    entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
-                    entry.addFunction(new ExplosionDecayFunction());
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-
-                    fortunePool.addEntry(entry);
-                    lootTable.addPool(fortunePool);
-                }
-
-                furnitureConfiguration.setLoot(lootTable);
-            } else {
-                // fortuneAffectsDrop == false && dropSelfWithSilktouch == false
-                LootTable lootTable = new LootTable();
-                for (ItemLoot loot : itemLoots) {
-                    LootPool pool = new LootPool();
-                    ItemEntry entry = new ItemEntry(loot.getItemName());
-                    if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                        entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
-                    }
-                    if (loot.getProbability() < 1.0f) {
-                        entry.addCondition(new RandomCondition(loot.getProbability()));
-                    }
-                    pool.addEntry(entry);
-                    pool.addCondition(new SurvivesExplosionCondition());
-                    lootTable.addPool(pool);
-                }
-                furnitureConfiguration.setLoot(lootTable);
-            }
+            furnitureConfiguration.setLoot(
+                    this.buildDropTable(dropSelfWithSilktouch, fortuneAffectsDrop, itemLoots, new FurnitureItemEntry(this.itemId)));
         } else {
             LootTable lootConfiguration = new LootTable();
             LootPool pool = new LootPool();
