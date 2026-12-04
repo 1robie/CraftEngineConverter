@@ -1453,9 +1453,17 @@ public class IAItemsConverter extends ItemConverter {
 //            displayTranslation.addValue(1, 1f);
 //        }
         FloatsUtils scale = new FloatsUtils(3, new float[]{1f, 1f, 1f});
+        float[] rotation = null;
 
         ConfigurationSection displayTransformationSection = furnitureSection.getConfigurationSection("display_transformation");
         if (this.isNotNull(displayTransformationSection)) {
+            // A display has one rotation in CraftEngine: the left and right rotations combine into it, which is exact
+            // when the scale is the same on every axis.
+            float[] left = iaRotation(displayTransformationSection, "left_rotation");
+            float[] right = iaRotation(displayTransformationSection, "right_rotation");
+            if (left != null || right != null) {
+                rotation = multiplyQuaternions(left != null ? left : IDENTITY_QUATERNION, right != null ? right : IDENTITY_QUATERNION);
+            }
             try {
                 displayType = ItemDisplayType.valueOf(displayTransformationSection.getString("transform", "FIXED").toUpperCase(Locale.ROOT));
             } catch (Exception e) {
@@ -1534,6 +1542,9 @@ public class IAItemsConverter extends ItemConverter {
                 itemDisplay.display().addTranslation(placementTranslation.getValue(0), displayTranslation.isUpdated() ? 0 : placementTranslation.getValue(1), placementTranslation.getValue(2));
                 if (scale.isUpdated()) {
                     itemDisplay.display().setScale(scale.getValue(0), scale.getValue(1), scale.getValue(2));
+                }
+                if (rotation != null) {
+                    itemDisplay.display().setRotationQuaternion(rotation[0], rotation[1], rotation[2], rotation[3]);
                 }
                 element = itemDisplay;
             }
@@ -1670,6 +1681,45 @@ public class IAItemsConverter extends ItemConverter {
                 }
             }
         }
+    }
+
+    private static final float[] IDENTITY_QUATERNION = {0f, 0f, 0f, 1f};
+
+    /**
+     * An ItemsAdder rotation: {@code quaternion} (x, y, z, w) or {@code axis_angle} (angle in degrees and an axis), as
+     * a quaternion {x, y, z, w}. Null when the key is absent.
+     */
+    @Nullable
+    public static float[] iaRotation(ConfigurationSection section, String key) {
+        if (section.isConfigurationSection(key + ".quaternion")) {
+            return new float[]{
+                    (float) section.getDouble(key + ".quaternion.x"),
+                    (float) section.getDouble(key + ".quaternion.y"),
+                    (float) section.getDouble(key + ".quaternion.z"),
+                    (float) section.getDouble(key + ".quaternion.w")};
+        }
+        if (section.isConfigurationSection(key + ".axis_angle")) {
+            double angle = Math.toRadians(section.getDouble(key + ".axis_angle.angle"));
+            double x = section.getDouble(key + ".axis_angle.axis.x");
+            double y = section.getDouble(key + ".axis_angle.axis.y");
+            double z = section.getDouble(key + ".axis_angle.axis.z");
+            double length = Math.sqrt(x * x + y * y + z * z);
+            if (length == 0) {
+                return IDENTITY_QUATERNION.clone();
+            }
+            double sin = Math.sin(angle / 2) / length;
+            return new float[]{(float) (x * sin), (float) (y * sin), (float) (z * sin), (float) Math.cos(angle / 2)};
+        }
+        return null;
+    }
+
+    /** The Hamilton product a * b of two quaternions {x, y, z, w}: rotate by b, then by a. */
+    public static float[] multiplyQuaternions(float[] a, float[] b) {
+        return new float[]{
+                a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+                a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+                a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+                a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
     }
 
     /** Where a box of this size is centred on a horizontal axis, matching the cells of a solid hitbox. */
