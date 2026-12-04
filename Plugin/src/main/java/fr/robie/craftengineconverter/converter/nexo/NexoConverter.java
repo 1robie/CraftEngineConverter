@@ -954,7 +954,8 @@ public class NexoConverter extends Converter {
             if (!this.settings.dryRunEnabled()) {
                 craftEngineLanguages.save(outputFile);
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            Logger.error(Message.ERROR__CONVERTER__FAILED_SAVE_FILE, e, Placeholder.of("file", outputFile.getAbsolutePath()));
         } finally {
             progress.stop();
         }
