@@ -203,8 +203,10 @@ public class IAConverter extends Converter {
             }
 
             if (requireArmorType) {
-                String type = equipmentSection.getString("type", "");
-                if (!type.equalsIgnoreCase("armor")) {
+                // ItemsAdder reads renderer, defaulting to armor, and never a type key: requiring type: armor
+                // skipped every ordinary equipments entry.
+                String renderer = equipmentSection.getString("renderer", "armor");
+                if (!renderer.equalsIgnoreCase("armor")) {
                     continue;
                 }
             }
