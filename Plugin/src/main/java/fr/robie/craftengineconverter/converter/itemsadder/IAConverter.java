@@ -685,6 +685,12 @@ public class IAConverter extends Converter {
                     continue;
                 }
 
+                if (!recipeSection.getBoolean("enabled", true)) {
+                    // Disabled in ItemsAdder: converting it would switch it on in CraftEngine.
+                    progressBar.increment();
+                    continue;
+                }
+
                 String baseRecipeId = namespace + ":" + recipeId.toLowerCase(Locale.ROOT);
                 try {
                     this.convertRecipe(iaRecipesType, recipeSection, recipes, baseRecipeId, recipeId, fileName);
