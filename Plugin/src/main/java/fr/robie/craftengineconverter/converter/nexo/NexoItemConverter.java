@@ -859,8 +859,9 @@ public class NexoItemConverter extends ItemConverter {
             return;
         }
 
-        int damagePerAttack = weaponSection.getInt("item_damage_per_attack", 1);
-        float disableBlocking = (float) weaponSection.getDouble("disable_blocking", 0);
+        int damagePerAttack = weaponSection.getInt("damage_per_attack", weaponSection.getInt("item_damage_per_attack", 1));
+        // A duration in Nexo: seconds, or a string with units.
+        float disableBlocking = (float) Math.max(0, nexoSeconds(weaponSection.get("disable_blocking"), 0));
         this.craftEngineItemsConfiguration.addItemConfiguration(new WeaponConfiguration(damagePerAttack, disableBlocking));
     }
 
