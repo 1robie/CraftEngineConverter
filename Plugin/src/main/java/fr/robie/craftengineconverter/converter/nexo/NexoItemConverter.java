@@ -2443,7 +2443,8 @@ public class NexoItemConverter extends ItemConverter {
 
         // --- Display properties ---
         net.momirealms.craftengine.core.entity.display.Billboard transformType = net.momirealms.craftengine.core.entity.display.Billboard.FIXED;
-        ItemDisplayType displayType = ItemDisplayType.FIXED;
+        // Nexo's default transform is NONE, with or without a properties section.
+        ItemDisplayType displayType = ItemDisplayType.NONE;
         FloatsUtils displayTranslation = new FloatsUtils(3, new float[]{0f, 0.5f, 0f});
         FloatsUtils scale = new FloatsUtils(3, new float[]{1f, 1f, 1f});
 
@@ -2451,7 +2452,7 @@ public class NexoItemConverter extends ItemConverter {
         if (this.isNotNull(nexoPropertiesSection)) {
             String display_transform = nexoPropertiesSection.getString("display_transform", "NONE");
             try {
-                displayType = ItemDisplayType.valueOf(display_transform);
+                displayType = ItemDisplayType.valueOf(display_transform.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 Logger.debug(Message.WARNING__FURNITURE__UNKNOWN_DISPLAY_TRANSFORM, Placeholder.of("item", this.itemId, "transform", display_transform));
                 displayType = ItemDisplayType.NONE;
@@ -2462,25 +2463,19 @@ public class NexoItemConverter extends ItemConverter {
             } catch (IllegalArgumentException e) {
                 Logger.debug(Message.WARNING__FURNITURE__UNKNOWN_TRACKING_ROTATION, Placeholder.of("item", this.itemId, "rotation", tracking_rotation));
             }
-            List<Float> translations = nexoPropertiesSection.getFloatList("translation");
-            if (translations.size() >= 3) {
-                displayTranslation.setValue(0, translations.get(0));
-                displayTranslation.setValue(1, translations.get(1));
-                displayTranslation.setValue(2, translations.get(2));
-            } else if (!translations.isEmpty()) {
-                Logger.debug(Message.WARNING__FURNITURE__INVALID_TRANSLATION_SIZE, Placeholder.of("item", this.itemId, "size", String.valueOf(translations.size())));
-            }
-            String scales = nexoPropertiesSection.getString("scale");
-            if (this.isNotNull(scales)) {
-                String[] split = scales.split(",", 3);
-                try {
-                    scale.setValue(0, Float.parseFloat(split[0].trim()));
-                    scale.setValue(1, Float.parseFloat(split[1].trim()));
-                    scale.setValue(2, Float.parseFloat(split[2].trim()));
-                } catch (Exception e) {
-                    Logger.debug(Message.WARNING__FURNITURE__INVALID_SCALE_FORMAT, Placeholder.of("item", this.itemId, "value", scales));
+            // Nexo writes translation and scale as "x,y,z" strings; missing or unreadable parts take the default.
+            float[] translation = nexoVector(nexoPropertiesSection.get("translation"), 0f);
+            if (translation != null) {
+                for (int i = 0; i < 3; i++) {
+                    displayTranslation.setValue(i, translation[i]);
                 }
             }
+        }
+        // Nexo shrinks FIXED furniture to half size unless a scale says otherwise.
+        float defaultScale = displayType == ItemDisplayType.FIXED ? 0.5f : 1f;
+        float[] scaleValues = this.isNotNull(nexoPropertiesSection) ? nexoVector(nexoPropertiesSection.get("scale"), defaultScale) : null;
+        for (int i = 0; i < 3; i++) {
+            scale.setValue(i, scaleValues != null ? scaleValues[i] : defaultScale);
         }
 
         // --- Storage ---
@@ -2741,6 +2736,36 @@ public class NexoItemConverter extends ItemConverter {
             case "WEST" -> Direction.WEST;
             default -> Direction.UP;
         };
+    }
+
+    /**
+     * Reads a Nexo vector: an {@code "x,y,z"} string, or a list. As Nexo does, it pads a short value with
+     * {@code fallback} and reads an unreadable part as 0. Null when the key is absent.
+     */
+    @Nullable
+    public static float[] nexoVector(@Nullable Object raw, float fallback) {
+        List<?> parts;
+        if (raw instanceof List<?> list) {
+            parts = list;
+        } else if (raw != null) {
+            parts = List.of(raw.toString().split(",", 3));
+        } else {
+            return null;
+        }
+        float[] vector = {fallback, fallback, fallback};
+        for (int i = 0; i < Math.min(3, parts.size()); i++) {
+            Object part = parts.get(i);
+            if (part instanceof Number number) {
+                vector[i] = number.floatValue();
+            } else if (part != null) {
+                try {
+                    vector[i] = Float.parseFloat(part.toString().trim());
+                } catch (NumberFormatException ignored) {
+                    vector[i] = 0f;
+                }
+            }
+        }
+        return vector;
     }
 
     /**
