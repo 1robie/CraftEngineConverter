@@ -428,7 +428,7 @@ public class NexoConverter extends Converter {
                     recipe = shaped;
                 }
 
-                case SMELTING, BLASTING, SMOKING -> {
+                case SMELTING, BLASTING, SMOKING, CAMPFIRE_COOKING -> {
                     CookingRecipe cooking = new CookingRecipe(recipeType);
                     this.setCategory(recipeSection, cooking, CookingRecipeCategory.class);
                     this.setGroup(cooking, recipeSection);
@@ -754,8 +754,19 @@ public class NexoConverter extends Converter {
             return null;
         }
 
-        if (name.equalsIgnoreCase("SMITHING")) {
-            return RecipeType.SMITHING_TRANSFORM;
+        // Nexo's own ids where they differ from the vanilla recipe type names.
+        switch (name.toLowerCase(Locale.ROOT)) {
+            case "smithing" -> {
+                return RecipeType.SMITHING_TRANSFORM;
+            }
+            case "furnace" -> {
+                return RecipeType.SMELTING;
+            }
+            case "campfire" -> {
+                return RecipeType.CAMPFIRE_COOKING;
+            }
+            default -> {
+            }
         }
 
         try {
