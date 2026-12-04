@@ -338,6 +338,22 @@ public abstract class ItemConverter extends ObjectUtils {
         return Collections.emptyList();
     }
 
+    private java.util.function.Function<String, String> itemIdResolver = rawItemId -> null;
+
+    /** Set by the conversion context once every file is scanned: maps a raw source id to its final id. */
+    public void setItemIdResolver(@NotNull java.util.function.Function<String, String> itemIdResolver) {
+        this.itemIdResolver = itemIdResolver;
+    }
+
+    /**
+     * The CraftEngine id another item of the same source plugin is converted to, from the raw id the source config
+     * refers to it by ({@code ruby}, not {@code gems:ruby}), or null when no scanned file defines it.
+     */
+    @Nullable
+    protected String resolveItemId(@NotNull String rawItemId) {
+        return this.itemIdResolver.apply(rawItemId);
+    }
+
     public void addResolvedDependency(String rawItemId, ItemConverter converter) {
         this.resolvedDependencies.put(rawItemId, converter);
     }

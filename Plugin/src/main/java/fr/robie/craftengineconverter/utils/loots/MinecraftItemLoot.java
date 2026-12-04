@@ -11,7 +11,13 @@ public class MinecraftItemLoot extends ItemLoot {
     public MinecraftItemLoot(@NotNull String itemName, int minAmount, int maxAmount, float probability) {
         super(minAmount, maxAmount, probability);
         try {
-            this.material = Material.valueOf(itemName.toUpperCase(Locale.ROOT).replace("minecraft:", "").replace("-", "_"));
+            // Strip the namespace before upper-casing: replacing "minecraft:" afterwards never matched, so a
+            // namespaced id always failed.
+            String name = itemName.trim();
+            if (name.regionMatches(true, 0, "minecraft:", 0, "minecraft:".length())) {
+                name = name.substring("minecraft:".length());
+            }
+            this.material = Material.valueOf(name.toUpperCase(Locale.ROOT).replace("-", "_"));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid Minecraft item name: " + itemName);
         }

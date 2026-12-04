@@ -2755,9 +2755,22 @@ public class NexoItemConverter extends ItemConverter {
                 }
             }
             if (lootMap.get("nexo_item") instanceof String nexoItemString) {
-                itemLoot = new CraftEngineItemLoot(nexoItemString, minAmount, maxAmount, probability);
+                // Nexo refers to its items by bare id; the converted item lives under <file>:<id>. Passed through
+                // raw, "ruby" was later namespaced to minecraft:ruby.
+                String resolved = this.resolveItemId(nexoItemString);
+                if (resolved == null) {
+                    Logger.warn("Drop of " + this.itemId + " refers to nexo_item '" + nexoItemString
+                            + "', which no converted file defines; that loot is skipped.");
+                } else {
+                    itemLoot = new CraftEngineItemLoot(resolved, minAmount, maxAmount, probability);
+                }
             } else if (lootMap.get("minecraft_type") instanceof String minecraftTypeString) {
-                itemLoot = new MinecraftItemLoot(minecraftTypeString, minAmount, maxAmount, probability);
+                try {
+                    itemLoot = new MinecraftItemLoot(minecraftTypeString, minAmount, maxAmount, probability);
+                } catch (IllegalArgumentException e) {
+                    Logger.warn("Drop of " + this.itemId + " has unknown minecraft_type '" + minecraftTypeString
+                            + "'; that loot is skipped.");
+                }
             }
             if (this.isNotNull(itemLoot)) {
                 itemLoots.add(itemLoot);

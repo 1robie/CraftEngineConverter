@@ -623,6 +623,7 @@ public abstract class Converter extends ObjectUtils {
                         continue;
                     }
 
+                    converter.setItemIdResolver(this.idByRawId::get);
                     List<String> dependencies = converter.getDependencies();
 
                     this.convertersById.put(finalItemId, converter);
