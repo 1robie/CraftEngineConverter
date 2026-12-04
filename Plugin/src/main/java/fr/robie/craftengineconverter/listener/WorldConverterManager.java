@@ -72,7 +72,9 @@ public class WorldConverterManager implements Listener {
         int z = chunk.getZ();
         World world = chunk.getWorld();
         String worldName = world.getName();
-        if (this.alreadyProcessed(worldName, x, z) || !chunk.isLoaded()) {
+        // isLoaded first: alreadyProcessed records the chunk as it answers, so a chunk that unloaded while it waited
+        // for its batch would otherwise be marked done without being scanned, and skipped every time it loads again.
+        if (!chunk.isLoaded() || this.alreadyProcessed(worldName, x, z)) {
             if (progressBar != null) {
                 progressBar.increment();
             }
