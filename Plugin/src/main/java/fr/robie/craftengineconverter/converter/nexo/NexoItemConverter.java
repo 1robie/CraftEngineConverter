@@ -716,10 +716,12 @@ public class NexoItemConverter extends ItemConverter {
             return;
         }
 
-        if (!useCooldownSection.contains("seconds")) {
+        // duration is Nexo's key; seconds is the older name it still migrates.
+        Object rawDuration = useCooldownSection.get("duration", useCooldownSection.get("seconds"));
+        if (rawDuration == null) {
             return;
         }
-        float seconds = (float) useCooldownSection.getDouble("seconds", 1.0);
+        float seconds = (float) nexoSeconds(rawDuration, 1.0);
         if (seconds <= 0) {
             seconds = 1.0f;
             Logger.warn(Message.WARNING__CONVERTER__NEXO__USE_COOLDOWN__INVALID_SECONDS, Placeholder.of("seconds", String.valueOf(seconds), "item", this.itemId));
