@@ -1489,7 +1489,7 @@ public class IAItemsConverter extends ItemConverter {
             }
         }
 
-        int heightSize = furnitureSection.getInt("hitbox.height", 1);
+        double heightSize = furnitureSection.getDouble("hitbox.height", 1.0);
 
         Double sitHeight = null;
         if (behavioursSection.contains("furniture_sit.sit_height")) {
@@ -1500,8 +1500,8 @@ public class IAItemsConverter extends ItemConverter {
 
             FloatsUtils placementTranslation  = switch (placement) {
                 case WALL -> new FloatsUtils(3, new float[]{0f, -1f, 0.5f}); // TODO: check to sizeProportion
-                case GROUND -> new FloatsUtils(3, new float[]{0f, heightSize/2f, 0f});
-                case CEILING -> new FloatsUtils(3, new float[]{0f, -heightSize/2f, 0f});
+                case GROUND -> new FloatsUtils(3, new float[]{0f, (float) heightSize / 2f, 0f});
+                case CEILING -> new FloatsUtils(3, new float[]{0f, (float) -heightSize / 2f, 0f});
             };
 
             ItemElement element;
@@ -1534,8 +1534,10 @@ public class IAItemsConverter extends ItemConverter {
                 element = itemDisplay;
             }
             List<BaseHitbox> hitboxList = new ArrayList<>();
+            // ItemsAdder gives furniture a 1x1x1 hitbox when it has no hitbox section; without one the converted
+            // furniture could not be hit, broken or sat on.
             ConfigurationSection iaHitboxesSection = furnitureSection.getConfigurationSection("hitbox");
-            if (this.isNotNull(iaHitboxesSection)) {
+            {
                 switch (placement) {
                     case GROUND -> this.parseItemsAdderHitboxes(
                             iaHitboxesSection,
@@ -1593,17 +1595,15 @@ public class IAItemsConverter extends ItemConverter {
             AxisMode yMode,
             AxisMode zMode
     ) {
-        if (iaHitboxesSection == null) {
-            return;
-        }
+        // Numbers in ItemsAdder, not whole blocks: getInt cut a 1.5 wide hitbox to 1 and a 0.5 offset to 0. The
+        // hitbox is built of whole cells, so a fractional size takes the next whole number of them.
+        int width = (int) Math.ceil(iaDouble(iaHitboxesSection, "width", 1.0));     // X
+        int height = (int) Math.ceil(iaDouble(iaHitboxesSection, "height", 1.0));   // Y
+        int length = (int) Math.ceil(iaDouble(iaHitboxesSection, "length", 1.0));   // Z
 
-        int width = iaHitboxesSection.getInt("width", 1);     // X
-        int height = iaHitboxesSection.getInt("height", 1);   // Y
-        int length = iaHitboxesSection.getInt("length", 1);   // Z
-
-        int widthOffset = iaHitboxesSection.getInt("width_offset", 0);
-        int heightOffset = iaHitboxesSection.getInt("height_offset", 0);
-        int lengthOffset = iaHitboxesSection.getInt("length_offset", 0);
+        float widthOffset = (float) iaDouble(iaHitboxesSection, "width_offset", 0.0);
+        float heightOffset = (float) iaDouble(iaHitboxesSection, "height_offset", 0.0);
+        float lengthOffset = (float) iaDouble(iaHitboxesSection, "length_offset", 0.0);
 
         int startX = switch (xMode) {
             case CENTER -> -(width / 2);
@@ -1627,9 +1627,9 @@ public class IAItemsConverter extends ItemConverter {
             for (int y = 0; y < height; y++) {
                 for (int z = 0; z < length; z++) {
 
-                    int finalX = startX + x + widthOffset;
-                    int finalY = startY + y + heightOffset;
-                    int finalZ = startZ + z + lengthOffset;
+                    float finalX = startX + x + widthOffset;
+                    float finalY = startY + y + heightOffset;
+                    float finalZ = startZ + z + lengthOffset;
 
                     ShulkerHitbox hitbox = new ShulkerHitbox();
                     hitbox.setPosition(finalX, finalY, finalZ);
@@ -1642,6 +1642,10 @@ public class IAItemsConverter extends ItemConverter {
                 }
             }
         }
+    }
+
+    private static double iaDouble(@Nullable ConfigurationSection section, String key, double fallback) {
+        return section == null ? fallback : section.getDouble(key, fallback);
     }
 
     private enum AxisMode {
