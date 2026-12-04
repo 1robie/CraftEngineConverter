@@ -1400,9 +1400,12 @@ public class IAItemsConverter extends ItemConverter {
     }
 
     private void convertFurniture(ConfigurationSection furnitureSection, ConfigurationSection behavioursSection) {
-        IAEntityTypes entityType = IAEntityTypes.ITEM_FRAME;
+        // ItemsAdder's default furniture entity is an armor stand.
+        IAEntityTypes entityType = IAEntityTypes.ARMOR_STAND;
         try {
-            entityType = IAEntityTypes.valueOf(furnitureSection.getString("entity", "ITEM_FRAME").toUpperCase(Locale.ROOT));
+            String entity = furnitureSection.getString("entity", "ARMOR_STAND").toUpperCase(Locale.ROOT);
+            // A glow item frame renders like an item frame.
+            entityType = IAEntityTypes.valueOf(entity.equals("GLOW_ITEM_FRAME") ? "ITEM_FRAME" : entity);
         } catch (Exception ignored) {
         }
 
