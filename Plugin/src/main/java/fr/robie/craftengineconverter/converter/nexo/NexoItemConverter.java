@@ -2422,9 +2422,14 @@ public class NexoItemConverter extends ItemConverter {
             }
             if (fortune) {
                 entry.addFunction(new ApplyBonusFunction("minecraft:fortune", new OreDropsFormula()));
-                entry.addFunction(new ExplosionDecayFunction());
-            } else {
-                pool.addCondition(new SurvivesExplosionCondition());
+            }
+            // In Nexo only in_explosion loot drops when an explosion breaks the block, and then all of it.
+            if (!loot.isInExplosion()) {
+                if (fortune) {
+                    entry.addFunction(new ExplosionDecayFunction());
+                } else {
+                    pool.addCondition(new SurvivesExplosionCondition());
+                }
             }
             if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
                 // set_count, not limit_count: limit_count only clamps the single item dropped, so 2..5 always
@@ -2888,7 +2893,11 @@ public class NexoItemConverter extends ItemConverter {
             int minAmount = 1;
             int maxAmount = 1;
             Object amount = lootMap.get("amount");
-            if (amount instanceof Integer intAmount) {
+            // Nexo reads amount (a number or "min..max") first, then min_amount and max_amount.
+            if (amount == null && (lootMap.get("min_amount") instanceof Number || lootMap.get("max_amount") instanceof Number)) {
+                minAmount = lootMap.get("min_amount") instanceof Number min ? min.intValue() : 1;
+                maxAmount = lootMap.get("max_amount") instanceof Number max ? max.intValue() : minAmount;
+            } else if (amount instanceof Integer intAmount) {
                 minAmount = intAmount;
                 maxAmount = intAmount;
             } else if (amount instanceof String amountString) {
@@ -2930,7 +2939,7 @@ public class NexoItemConverter extends ItemConverter {
                 }
             }
             if (this.isNotNull(itemLoot)) {
-                itemLoots.add(itemLoot);
+                itemLoots.add(itemLoot.setInExplosion(Boolean.TRUE.equals(lootMap.get("in_explosion"))));
             }
         }
         return itemLoots;
