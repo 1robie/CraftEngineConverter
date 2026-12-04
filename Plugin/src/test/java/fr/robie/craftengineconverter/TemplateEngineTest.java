@@ -271,6 +271,7 @@ class TemplateEngineTest {
         TemplateException error = assertThrows(TemplateException.class,
                 () -> engine.resolve("ns:id", map("template", "a")));
         assertTrue(error.getMessage().contains("a -> b -> a"), error.getMessage());
+        assertTrue(error.getMessage().contains("refers to itself"), error.getMessage());
     }
 
     @Test

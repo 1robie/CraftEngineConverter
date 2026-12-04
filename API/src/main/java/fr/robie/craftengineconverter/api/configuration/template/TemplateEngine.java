@@ -51,10 +51,13 @@ public final class TemplateEngine {
     private static final Set<String> RESERVED = Set.of(TEMPLATE, TEMPLATES, ARGUMENTS, OVERRIDES, MERGES);
 
     private final Map<String, Object> templates = new LinkedHashMap<>();
+    private static final int MAX_TEMPLATE_DEPTH = 64;
     /**
-     * Templates being expanded on this thread, outermost first. A template that reaches itself again, directly or
-     * through others, would otherwise recurse until StackOverflowError - an Error, which the converters'
-     * catch (Exception) does not stop.
+     * Templates being expanded on this thread, outermost first. A template that never stops reaching itself would
+     * otherwise recurse until StackOverflowError - an Error, which the converters' catch (Exception) does not stop.
+     * <p>
+     * Bounded by depth rather than by refusing a repeated id: a template may legitimately re-enter itself through a
+     * parameterised {@code template: ${next}} with different arguments, ending when the id resolves to null.
      */
     private final ThreadLocal<java.util.ArrayDeque<String>> expanding = ThreadLocal.withInitial(java.util.ArrayDeque::new);
 
@@ -182,10 +185,11 @@ public final class TemplateEngine {
                 throw new TemplateException("Unknown template '" + id + "' referenced at " + childNode);
             }
             java.util.ArrayDeque<String> stack = this.expanding.get();
-            if (stack.contains(id)) {
+            if (stack.size() >= MAX_TEMPLATE_DEPTH) {
                 List<String> chain = new ArrayList<>(stack);
                 chain.add(id);
-                throw new TemplateException("Template '" + id + "' refers to itself: " + String.join(" -> ", chain));
+                throw new TemplateException("Templates nest more than " + MAX_TEMPLATE_DEPTH
+                        + " deep, so one probably refers to itself: " + String.join(" -> ", chain));
             }
             stack.addLast(id);
             Object resolved;
