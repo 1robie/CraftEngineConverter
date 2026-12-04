@@ -85,12 +85,18 @@ public class IAItemsConverter extends ItemConverter {
 
     @Override
     public void convertMaterial() {
-        ConfigurationSection resourceSection = this.iaItemSection.getConfigurationSection("resource");
-        if (this.isNotNull(resourceSection)) {
-            try {
-                this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(resourceSection.getString("material", "").toUpperCase(Locale.ROOT)));
-            } catch (Exception ignored) {
-            }
+        // ItemsAdder reads resource.material, then a top-level material: graphics and item_model items have no
+        // resource section, and ItemsAdder's own migration to graphics writes the top-level key.
+        String material = this.iaItemSection.getString("resource.material", this.iaItemSection.getString("material"));
+        if (!this.isValidString(material)) {
+            return;
+        }
+        String bareMaterial = material.regionMatches(true, 0, "minecraft:", 0, "minecraft:".length())
+                ? material.substring("minecraft:".length())
+                : material;
+        try {
+            this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(bareMaterial.toUpperCase(Locale.ROOT)));
+        } catch (Exception ignored) {
         }
     }
 
