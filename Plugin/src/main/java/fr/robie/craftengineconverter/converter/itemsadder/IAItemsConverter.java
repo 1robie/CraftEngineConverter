@@ -19,6 +19,7 @@ import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.P
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.element.ArmorStandElement;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.element.ItemDisplayElement;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.BaseHitbox;
+import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.InteractionHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.ShulkerHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.components.*;
 import fr.robie.craftengineconverter.api.configuration.item.data.*;
@@ -1386,7 +1387,7 @@ public class IAItemsConverter extends ItemConverter {
 
     /** Keys under behaviours.furniture that convertFurniture reads; the rest are reported as left out. */
     private static final Set<String> HANDLED_FURNITURE_KEYS = Set.of(
-            "entity", "small", "placeable_on", "display_transformation", "light_level", "hitbox", "sound");
+            "entity", "small", "placeable_on", "display_transformation", "light_level", "hitbox", "sound", "solid");
 
     private static final Set<String> HANDLED_SPECIFIC_PROPERTIES = Set.of(
             "armor", "block", "potion", "book", "leather_horse_armor");
@@ -1537,33 +1538,36 @@ public class IAItemsConverter extends ItemConverter {
             // ItemsAdder gives furniture a 1x1x1 hitbox when it has no hitbox section; without one the converted
             // furniture could not be hit, broken or sat on.
             ConfigurationSection iaHitboxesSection = furnitureSection.getConfigurationSection("hitbox");
-            {
-                switch (placement) {
-                    case GROUND -> this.parseItemsAdderHitboxes(
-                            iaHitboxesSection,
-                            hitboxList,
-                            sitHeight,
-                            AxisMode.CENTER,
-                            AxisMode.POSITIVE,
-                            AxisMode.CENTER
-                    );
-                    case WALL -> this.parseItemsAdderHitboxes(
-                            iaHitboxesSection,
-                            hitboxList,
-                            sitHeight,
-                            AxisMode.CENTER,
-                            AxisMode.CENTER,
-                            AxisMode.POSITIVE
-                    );
-                    case CEILING -> this.parseItemsAdderHitboxes(
-                            iaHitboxesSection,
-                            hitboxList,
-                            sitHeight,
-                            AxisMode.CENTER,
-                            AxisMode.NEGATIVE,
-                            AxisMode.CENTER
-                    );
-                }
+            // Walk-through unless solid: true, ItemsAdder's default.
+            boolean solid = furnitureSection.getBoolean("solid", false);
+            switch (placement) {
+                case GROUND -> this.parseItemsAdderHitboxes(
+                        iaHitboxesSection,
+                        solid,
+                        hitboxList,
+                        sitHeight,
+                        AxisMode.CENTER,
+                        AxisMode.POSITIVE,
+                        AxisMode.CENTER
+                );
+                case WALL -> this.parseItemsAdderHitboxes(
+                        iaHitboxesSection,
+                        solid,
+                        hitboxList,
+                        sitHeight,
+                        AxisMode.CENTER,
+                        AxisMode.CENTER,
+                        AxisMode.POSITIVE
+                );
+                case CEILING -> this.parseItemsAdderHitboxes(
+                        iaHitboxesSection,
+                        solid,
+                        hitboxList,
+                        sitHeight,
+                        AxisMode.CENTER,
+                        AxisMode.NEGATIVE,
+                        AxisMode.CENTER
+                );
             }
 
             Placement placementConfig = furnitureConfiguration.getOrCreatePlacement(placement);
@@ -1588,13 +1592,34 @@ public class IAItemsConverter extends ItemConverter {
     }
 
     private void parseItemsAdderHitboxes(
-            ConfigurationSection iaHitboxesSection,
+            @Nullable ConfigurationSection iaHitboxesSection,
+            boolean solid,
             List<BaseHitbox> hitboxes,
             Double seatPosition,
             AxisMode xMode,
             AxisMode yMode,
             AxisMode zMode
     ) {
+        if (!solid) {
+            // Furniture players walk through: one interaction hitbox the size of the configured box, which can be
+            // hit and sat on but does not collide. A grid of shulkers made it a wall.
+            double boxWidth = iaDouble(iaHitboxesSection, "width", 1.0);
+            double boxHeight = iaDouble(iaHitboxesSection, "height", 1.0);
+            double boxLength = iaDouble(iaHitboxesSection, "length", 1.0);
+            InteractionHitbox hitbox = new InteractionHitbox();
+            hitbox.setWidth((float) Math.max(boxWidth, boxLength));
+            hitbox.setHeight((float) boxHeight);
+            hitbox.setPosition(
+                    (float) (axisCenter(xMode, boxWidth) + iaDouble(iaHitboxesSection, "width_offset", 0.0)),
+                    (float) (axisBottom(yMode, boxHeight) + iaDouble(iaHitboxesSection, "height_offset", 0.0)),
+                    (float) (axisCenter(zMode, boxLength) + iaDouble(iaHitboxesSection, "length_offset", 0.0)));
+            if (seatPosition != null) {
+                hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
+            }
+            hitboxes.add(hitbox);
+            return;
+        }
+
         // Numbers in ItemsAdder, not whole blocks: getInt cut a 1.5 wide hitbox to 1 and a 0.5 offset to 0. The
         // hitbox is built of whole cells, so a fractional size takes the next whole number of them.
         int width = (int) Math.ceil(iaDouble(iaHitboxesSection, "width", 1.0));     // X
@@ -1642,6 +1667,24 @@ public class IAItemsConverter extends ItemConverter {
                 }
             }
         }
+    }
+
+    /** Where a box of this size is centred on a horizontal axis, matching the cells of a solid hitbox. */
+    private static double axisCenter(AxisMode mode, double size) {
+        return switch (mode) {
+            case CENTER -> 0;
+            case POSITIVE -> (size - 1) / 2;
+            case NEGATIVE -> -(size - 1) / 2;
+        };
+    }
+
+    /** Where a box of this height starts on the vertical axis, matching the cells of a solid hitbox. */
+    private static double axisBottom(AxisMode mode, double size) {
+        return switch (mode) {
+            case CENTER -> 0.5 - size / 2;
+            case POSITIVE -> 0;
+            case NEGATIVE -> 1 - size;
+        };
     }
 
     private static double iaDouble(@Nullable ConfigurationSection section, String key, double fallback) {
