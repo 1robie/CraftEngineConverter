@@ -1358,6 +1358,11 @@ public class IAItemsConverter extends ItemConverter {
                             this.convertFurniture(furnitureSection, behavioursSection);
                         }
                     }
+                    case "music_disc" -> {
+                        // song.name is converted by convertJukeboxPlayable; anything else under it is not.
+                        this.reportUnhandledKeys("behaviours.music_disc",
+                                behavioursSection.getConfigurationSection("music_disc"), Set.of("song"));
+                    }
                     case "furniture_sit" -> {
                         // sit_height is read by convertFurniture; anything else under it is not converted.
                         ConfigurationSection sitSection = behavioursSection.getConfigurationSection("furniture_sit");
