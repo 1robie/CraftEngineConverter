@@ -561,7 +561,9 @@ public class NexoItemConverter extends ItemConverter {
 
         String sound = consumableSection.getString("sound", "entity.generic.eat");
         boolean hasConsumeParticles = consumableSection.getBoolean("consume_particles", true);
-        double consumeSeconds = consumableSection.getDouble("consume_seconds", 1.6);
+        // consume_duration is Nexo's key; consume_seconds is the older name it still migrates.
+        double consumeSeconds = nexoSeconds(consumableSection.get("consume_duration",
+                consumableSection.get("consume_seconds")), 1.6);
 
         ConsumableAnimation animation;
         try {
@@ -2736,6 +2738,29 @@ public class NexoItemConverter extends ItemConverter {
             case "WEST" -> Direction.WEST;
             default -> Direction.UP;
         };
+    }
+
+    /**
+     * Reads a Nexo duration in seconds. As Nexo does, a plain number counts as seconds and a string may carry units
+     * ({@code "10t"}, {@code "1.5s"}, {@code "1m30s"}). {@code fallback} when the key is absent or unreadable.
+     */
+    public static double nexoSeconds(@Nullable Object raw, double fallback) {
+        if (raw instanceof Number number) {
+            return number.doubleValue();
+        }
+        if (raw == null) {
+            return fallback;
+        }
+        String text = raw.toString().replace(" ", "");
+        if (text.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException ignored) {
+        }
+        long ticks = TimerBuilder.parseTimeToTicks(text);
+        return ticks > 0 ? ticks / 20.0 : fallback;
     }
 
     /**
