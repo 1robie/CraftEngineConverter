@@ -602,9 +602,10 @@ public class NexoItemConverter extends ItemConverter {
                             effectKey,
                             applyEffectsSection.getInt(effectKey + ".amplifier", 0),
                             nexoEffectTicks(applyEffectsSection.get(effectKey + ".duration")),
-                            applyEffectsSection.getBoolean(effectKey + ".ambient", false),
-                            applyEffectsSection.getBoolean(effectKey + ".show_particles", false),
-                            applyEffectsSection.getBoolean(effectKey + ".show_icon", false),
+                            // Nexo's defaults: all three on.
+                            applyEffectsSection.getBoolean(effectKey + ".ambient", true),
+                            applyEffectsSection.getBoolean(effectKey + ".show_particles", true),
+                            applyEffectsSection.getBoolean(effectKey + ".show_icon", true),
                             applyEffectsSection.getDouble(effectKey + ".probability", 1.0)
                     ));
                 }
@@ -620,7 +621,9 @@ public class NexoItemConverter extends ItemConverter {
                 consumeEffects.add(new ConsumableConfiguration.ClearAllEffectsConsumeEffect());
             }
 
-            double diameter = effectsSection.getDouble("TELEPORT_RANDOMLY.diameter", -1.0);
+            // Nexo teleports 16 blocks when the section gives no diameter.
+            double diameter = effectsSection.isConfigurationSection("TELEPORT_RANDOMLY")
+                    ? effectsSection.getDouble("TELEPORT_RANDOMLY.diameter", 16.0) : -1.0;
             if (diameter > 0) {
                 consumeEffects.add(new ConsumableConfiguration.TeleportRandomlyConsumeEffect(diameter));
             }
@@ -819,7 +822,7 @@ public class NexoItemConverter extends ItemConverter {
                         key,
                         applyEffectsSection.getInt(key + ".amplifier", 0),
                         nexoEffectTicks(applyEffectsSection.get(key + ".duration")),
-                        applyEffectsSection.getBoolean(key + ".ambient", false),
+                        applyEffectsSection.getBoolean(key + ".ambient", true),
                         applyEffectsSection.getBoolean(key + ".show_particles", true),
                         applyEffectsSection.getBoolean(key + ".show_icon", true),
                         applyEffectsSection.getDouble(key + ".probability", 1.0)
@@ -837,7 +840,9 @@ public class NexoItemConverter extends ItemConverter {
             deathEffects.add(new AbstractEffectsConfiguration.ClearAllEffectsConsumeEffect());
         }
 
-        double diameter = deathEffectsSection.getDouble("TELEPORT_RANDOMLY.diameter", -1.0);
+        // Nexo teleports 16 blocks when the section gives no diameter.
+        double diameter = deathEffectsSection.isConfigurationSection("TELEPORT_RANDOMLY")
+                ? deathEffectsSection.getDouble("TELEPORT_RANDOMLY.diameter", 16.0) : -1.0;
         if (diameter > 0) {
             deathEffects.add(new AbstractEffectsConfiguration.TeleportRandomlyConsumeEffect(diameter));
         }
