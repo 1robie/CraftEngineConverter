@@ -11,13 +11,19 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class BukkitProgressBar extends ObjectUtils {
     private final CraftEngineConverterPluginInterface plugin;
-    private WrappedTask task = null;
+    private volatile WrappedTask task = null;
 
     private final int total;
-    private int current;
+    /**
+     * Atomic because increments arrive from whichever thread finished a piece of work - on Folia, several region
+     * threads at once. A plain int lost some of them, so the count never reached the total and the bar never
+     * stopped printing.
+     */
+    private final AtomicInteger current = new AtomicInteger();
     private long startTimeMillis = 0;
     private final char progressChar;
     private final char emptyChar;
@@ -42,7 +48,8 @@ public class BukkitProgressBar extends ObjectUtils {
     public BukkitProgressBar(CraftEngineConverterPluginInterface plugin, Builder builder) {
         this.plugin = plugin;
         this.total = builder.total > 0 ? builder.total : 1;
-        this.current = Math.clamp(builder.current, 0, this.total);
+        // Nothing to do is already done: a bar over zero items would otherwise wait for ever for an increment.
+        this.current.set(builder.total > 0 ? Math.clamp(builder.current, 0, this.total) : this.total);
         this.progressChar = builder.progressChar;
         this.emptyChar = builder.emptyChar;
         this.barWidth = builder.barWidth > 0 ? builder.barWidth : 40;
@@ -64,7 +71,7 @@ public class BukkitProgressBar extends ObjectUtils {
      * Starts the automatic progress logging task.
      * The progress bar will be logged at regular intervals.
      */
-    public void start() {
+    public synchronized void start() {
         if (this.isNotNull(this.task)) {
             Logger.warn("BukkitProgressBar is already started!");
             return;
@@ -77,11 +84,11 @@ public class BukkitProgressBar extends ObjectUtils {
     /**
      * Stops the automatic progress logging task.
      */
-    public void stop() {
+    public synchronized void stop() {
         if (this.isNotNull(this.task)) {
             this.task.cancel();
             this.task = null;
-            if (this.current < this.total) {
+            if (this.current.get() < this.total) {
                 Logger.info("Progress tracking stopped at " + String.format("%.1f%%", this.getPercentage()));
             }
         }
@@ -123,6 +130,7 @@ public class BukkitProgressBar extends ObjectUtils {
      */
     public String getProgress() {
         StringBuilder sb = new StringBuilder();
+        int current = this.current.get();
 
         if (this.prefix != null && !this.prefix.isEmpty()) {
             sb.append(this.prefix).append(" ");
@@ -130,7 +138,7 @@ public class BukkitProgressBar extends ObjectUtils {
 
         if (this.showBar) {
             sb.append("[");
-            int filled = (int) ((double) this.current / this.total * this.barWidth);
+            int filled = (int) ((double) current / this.total * this.barWidth);
 
             if (!this.progressColor.isEmpty()) {
                 sb.append(this.progressColor);
@@ -149,7 +157,7 @@ public class BukkitProgressBar extends ObjectUtils {
         }
 
         if (this.showPercentage) {
-            double percentage = (double) this.current / this.total * 100;
+            double percentage = (double) current / this.total * 100;
             if (!this.percentColor.isEmpty()) {
                 sb.append(this.percentColor);
             }
@@ -161,7 +169,7 @@ public class BukkitProgressBar extends ObjectUtils {
         }
 
         if (this.showCount) {
-            sb.append("(").append(this.current).append("/").append(this.total).append(")");
+            sb.append("(").append(current).append("/").append(this.total).append(")");
         }
 
         if (this.suffix != null && !this.suffix.isEmpty()) {
@@ -172,7 +180,7 @@ public class BukkitProgressBar extends ObjectUtils {
             sb.append(" | ").append(TimerBuilder.formatTimeAuto(System.currentTimeMillis() - this.startTimeMillis)).append(" elapsed");
         }
 
-        if (this.isComplete()) {
+        if (current >= this.total) {
             sb.append(" ").append(ProgressColor.GREEN.getCode()).append("✔").append(this.normalColor);
             if (this.autoStop) {
                 this.stop();
@@ -195,7 +203,11 @@ public class BukkitProgressBar extends ObjectUtils {
      * @param amount the amount to increment
      */
     public void increment(int amount) {
-        this.setCurrent(this.current + amount);
+        int oldCurrent = this.current.getAndUpdate(value -> Math.max(0, Math.min(value + amount, this.total)));
+        int newCurrent = Math.max(0, Math.min(oldCurrent + amount, this.total));
+        if (this.shouldLogMilestone(oldCurrent, newCurrent)) {
+            this.printProgressForced();
+        }
     }
 
     /**
@@ -204,10 +216,10 @@ public class BukkitProgressBar extends ObjectUtils {
      * @param current the new current value (clamped between 0 and total)
      */
     public void setCurrent(int current) {
-        int oldCurrent = this.current;
-        this.current = Math.max(0, Math.min(current, this.total));
+        int newCurrent = Math.max(0, Math.min(current, this.total));
+        int oldCurrent = this.current.getAndSet(newCurrent);
 
-        if (this.shouldLogMilestone(oldCurrent, this.current)) {
+        if (this.shouldLogMilestone(oldCurrent, newCurrent)) {
             this.printProgressForced();
         }
     }
@@ -224,7 +236,7 @@ public class BukkitProgressBar extends ObjectUtils {
     }
 
     public int getCurrent() {
-        return this.current;
+        return this.current.get();
     }
 
     public int getTotal() {
@@ -232,20 +244,21 @@ public class BukkitProgressBar extends ObjectUtils {
     }
 
     public double getPercentage() {
-        return (double) this.current / this.total * 100;
+        return (double) this.current.get() / this.total * 100;
     }
 
     public boolean isComplete() {
-        return this.current >= this.total;
+        return this.current.get() >= this.total;
     }
 
     public long getEstimatedTimeRemaining(long startTimeMillis) {
-        if (this.current == 0) {
+        int current = this.current.get();
+        if (current == 0) {
             return -1;
         }
 
         long elapsed = System.currentTimeMillis() - startTimeMillis;
-        long totalEstimated = (elapsed * this.total) / this.current;
+        long totalEstimated = (elapsed * this.total) / current;
         return totalEstimated - elapsed;
     }
 
