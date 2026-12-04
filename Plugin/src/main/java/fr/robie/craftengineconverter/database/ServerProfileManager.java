@@ -8,8 +8,9 @@ import fr.robie.craftengineconverter.api.profile.ServerProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Remembers which blocks and entities are currently converted, so a chunk being scanned does not have to ask the
@@ -22,7 +23,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ServerProfileManager implements ServerProfile {
     private final StorageManager storageManager;
     private final ConvertedBlockIndex convertedBlocks = new ConvertedBlockIndex();
-    private final Set<String> convertedEntities = ConcurrentHashMap.newKeySet();
+    /**
+     * Active entity conversions per serialised location. A count rather than a set: two entities can stand at
+     * exactly the same spot (an item frame and an armour stand, say), and each is its own conversion.
+     */
+    private final Map<String, Integer> convertedEntities = new ConcurrentHashMap<>();
+    private final AtomicInteger activeEntityCount = new AtomicInteger();
 
     public ServerProfileManager(CraftEngineConverter plugin) {
         this(plugin.getStorageManager());
@@ -40,7 +46,7 @@ public class ServerProfileManager implements ServerProfile {
         }
 
         this.convertedBlocks.loadFrom(this.storageManager);
-        this.storageManager.forEachActiveEntityLocation(this.convertedEntities::add);
+        this.storageManager.forEachActiveEntityLocation(this::rememberEntity);
     }
 
     @Override
@@ -55,7 +61,7 @@ public class ServerProfileManager implements ServerProfile {
     @Override
     public void addEntityHistory(@NotNull EntityHistory entityHistory) {
         if (!entityHistory.isReverted()) {
-            this.convertedEntities.add(entityHistory.getLocationString());
+            this.rememberEntity(entityHistory.getLocationString());
         }
         this.storageManager.upsertEntityHistory(entityHistory);
     }
@@ -67,7 +73,7 @@ public class ServerProfileManager implements ServerProfile {
 
     @Override
     public boolean isEntityConverted(@NotNull String locationString) {
-        return this.convertedEntities.contains(locationString);
+        return this.convertedEntities.containsKey(locationString);
     }
 
     @Override
@@ -77,7 +83,7 @@ public class ServerProfileManager implements ServerProfile {
 
     @Override
     public int getActiveEntityCount() {
-        return this.convertedEntities.size();
+        return this.activeEntityCount.get();
     }
 
     @Override
@@ -106,6 +112,18 @@ public class ServerProfileManager implements ServerProfile {
 
     @Override
     public void forgetEntity(@NotNull EntityHistory history) {
-        this.convertedEntities.remove(history.getLocationString());
+        boolean[] removed = {false};
+        this.convertedEntities.computeIfPresent(history.getLocationString(), (location, count) -> {
+            removed[0] = true;
+            return count > 1 ? count - 1 : null;
+        });
+        if (removed[0]) {
+            this.activeEntityCount.decrementAndGet();
+        }
+    }
+
+    private void rememberEntity(String locationString) {
+        this.convertedEntities.merge(locationString, 1, Integer::sum);
+        this.activeEntityCount.incrementAndGet();
     }
 }

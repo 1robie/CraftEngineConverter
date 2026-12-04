@@ -91,7 +91,9 @@ public class WorldConverterManager implements Listener {
 
                     if (converter.convertEntity(entity)) {
 
-                        if (!this.serverProfile.isEntityConverted(locationJson) && entityNbt != null) {
+                        // Every converted entity gets its own record, even where another one already stands at
+                        // exactly the same spot: keyed by location alone, the second could never be restored.
+                        if (entityNbt != null) {
                             EntityHistory entityHistory = new EntityHistory(
                                     null,
                                     locationJson,
