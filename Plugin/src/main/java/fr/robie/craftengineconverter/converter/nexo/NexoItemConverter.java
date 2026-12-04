@@ -34,7 +34,7 @@ import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.L
 import fr.robie.craftengineconverter.api.configuration.item.loottables.formulas.OreDropsFormula;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.ApplyBonusFunction;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.ExplosionDecayFunction;
-import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.LimitCountFunction;
+import fr.robie.craftengineconverter.api.configuration.item.loottables.functions.SetCountFunction;
 import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.condition.ConditionModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.model.GenerationConfiguration;
@@ -2427,7 +2427,12 @@ public class NexoItemConverter extends ItemConverter {
                 pool.addCondition(new SurvivesExplosionCondition());
             }
             if (loot.getMinAmount() != 1 || loot.getMaxAmount() != 1) {
-                entry.addFunction(new LimitCountFunction(loot.getMinAmount(), loot.getMaxAmount()));
+                // set_count, not limit_count: limit_count only clamps the single item dropped, so 2..5 always
+                // dropped 2.
+                Object count = loot.getMinAmount() == loot.getMaxAmount()
+                        ? (Object) loot.getMinAmount()
+                        : Map.of("type", "uniform", "min", loot.getMinAmount(), "max", loot.getMaxAmount());
+                entry.addFunction(new SetCountFunction(count));
             }
             if (loot.getProbability() < 1.0f) {
                 entry.addCondition(new RandomCondition(loot.getProbability()));
