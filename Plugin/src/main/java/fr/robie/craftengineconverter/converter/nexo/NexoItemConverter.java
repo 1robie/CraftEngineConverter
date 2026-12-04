@@ -633,7 +633,8 @@ public class NexoItemConverter extends ItemConverter {
             return;
         }
 
-        String assetId = equipableSection.getString("asset_id");
+        // model is the older name of asset_id, which Nexo still migrates.
+        String assetId = equipableSection.getString("asset_id", equipableSection.getString("model"));
         String slot = equipableSection.getString("slot");
         String equipSound = equipableSection.getString("equip_sound", "item.armor.equip_generic");
         String cameraOverlay = equipableSection.getString("camera_overlay");
@@ -642,10 +643,18 @@ public class NexoItemConverter extends ItemConverter {
         boolean damageOnHurt = equipableSection.getBoolean("damage_on_hurt", true);
         boolean equipOnInteract = equipableSection.getBoolean("equip_on_interact", false);
         boolean canBeSheared = equipableSection.getBoolean("can_be_sheared", false);
-        String shearingSound = equipableSection.getString("shearing_sound", "item.shears.snip");
+        String shearingSound = equipableSection.getString("shear_sound", equipableSection.getString("shearing_sound", "item.shears.snip"));
 
         Object allowedEntities = null;
-        List<String> allowedEntityTypes = equipableSection.getStringList("allowed_entity_types");
+        // Nexo reads allowed_entity_types, or allowed_entity_type for one, and migrates the older allowed_entities.
+        List<String> allowedEntityTypes = new ArrayList<>(equipableSection.getStringList("allowed_entity_types"));
+        if (allowedEntityTypes.isEmpty()) {
+            allowedEntityTypes.addAll(equipableSection.getStringList("allowed_entities"));
+        }
+        String singleAllowedEntity = equipableSection.getString("allowed_entity_type");
+        if (allowedEntityTypes.isEmpty() && this.isValidString(singleAllowedEntity)) {
+            allowedEntityTypes.add(singleAllowedEntity);
+        }
         if (!allowedEntityTypes.isEmpty()) {
             allowedEntities = allowedEntityTypes.size() == 1 ? allowedEntityTypes.getFirst() : allowedEntityTypes;
         }
