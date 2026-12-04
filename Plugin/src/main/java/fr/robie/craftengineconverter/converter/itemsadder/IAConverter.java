@@ -215,9 +215,6 @@ public class IAConverter extends Converter {
 
             layer1 = this.cleanPath(layer1);
             layer2 = this.cleanPath(layer2);
-            if (layer1.equals(layer2)) {
-                layer2 = layer2 + "_2";
-            }
 
             List<ArmorConverter> convertersToProcess = Configuration.get(Keys.ARMOR_CONVERTER_TYPE).getComposition();
             Map<ArmorConverter, ConfigurationSection> converterSections = ArmorConverter.createArmorConverterSections(
@@ -225,6 +222,12 @@ public class IAConverter extends Converter {
 
             String layer1FileName = namespace + "_" + equipmentId + "_" + this.getFileName(layer1);
             String layer2FileName = namespace + "_" + equipmentId + "_" + this.getFileName(layer2);
+            if (layer1.equals(layer2)) {
+                // One texture for both layers: copy it twice under distinct names. The suffix belongs on the copy
+                // only - added to the source path too, it pointed at a <name>_2.png that does not exist, so the
+                // leggings layer was never copied.
+                layer2FileName = layer2FileName + "_2";
+            }
 
             this.addPackMapping(namespace, "textures/" + layer1 + ".png", namespace, "textures/entity/equipment/humanoid/", layer1FileName + ".png");
             this.addPackMapping(namespace, "textures/" + layer2 + ".png", namespace, "textures/entity/equipment/humanoid_leggings/", layer2FileName + ".png");
