@@ -438,8 +438,11 @@ public class IAItemsConverter extends ItemConverter {
 
     @Override
     public void convertEnchantmentGlintOverride() {
-        if (this.iaItemSection.getBoolean("glint", false)) {
-            this.craftEngineItemsConfiguration.addItemConfiguration(new EnchantmentGlintOverrideConfiguration(true));
+        // ItemsAdder reads glint, then enchantment_glint_override; false matters too, it hides the glint of an
+        // enchanted item.
+        Object glint = this.iaItemSection.get("glint", this.iaItemSection.get("enchantment_glint_override"));
+        if (glint instanceof Boolean glintValue) {
+            this.craftEngineItemsConfiguration.addItemConfiguration(new EnchantmentGlintOverrideConfiguration(glintValue));
         }
     }
 
