@@ -953,7 +953,7 @@ public class IAConverter extends Converter {
             return mappedId;
         }
 
-        String itemReferenceLowerCase = itemReference.toLowerCase(Locale.ROOT);
+        String itemReferenceLowerCase = vanillaName.toLowerCase(Locale.ROOT);
         if (itemReferenceLowerCase.equalsIgnoreCase("iron_chain") && NmsVersion.nmsVersion.isAtMost(NmsVersion.V_1_21_8)) {
             return "minecraft:chain";
         }
