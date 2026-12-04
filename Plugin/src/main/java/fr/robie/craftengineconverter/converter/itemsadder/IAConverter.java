@@ -701,7 +701,25 @@ public class IAConverter extends Converter {
         this.saveConvertedConfig(convertedConfig, configFile, recipeFile, outputFolder, "recipes", "recipe");
     }
 
+    /** Item references the recipe being converted could not resolve; per thread, reset per recipe. */
+    private final ThreadLocal<List<String>> unresolvedIngredients = ThreadLocal.withInitial(ArrayList::new);
+
+    /**
+     * True, with a warning, when an ingredient of this recipe could not be resolved. Writing the recipe without it
+     * left an empty slot: a cheaper recipe than the one configured.
+     */
+    private boolean hasUnresolvedIngredients(String recipeId, String fileName) {
+        List<String> unresolved = this.unresolvedIngredients.get();
+        if (unresolved.isEmpty()) {
+            return false;
+        }
+        Logger.warn("Recipe " + recipeId + " in " + fileName + " was skipped: could not resolve " + unresolved
+                + ". Convert the items first, then the recipes.");
+        return true;
+    }
+
     private void convertRecipe(IARecipesTypes type, ConfigurationSection iaRecipe, ConfigurationSection recipesSection, String baseRecipeId, String recipeId, String fileName) {
+        this.unresolvedIngredients.get().clear();
         AbstractRecipe recipe = null;
         switch (type) {
             case CRAFTING_TABLE -> recipe = this.convertCraftingTableRecipe(iaRecipe, recipeId, fileName);
@@ -716,7 +734,7 @@ public class IAConverter extends Converter {
                     this.logDebug(Message.WARNING__CONVERTER__IA__RECIPES__UNSUPPORTED_TYPE, Logger.LogType.WARNING, Placeholder.of("type", String.valueOf(type), "recipe", recipeId));
         }
 
-        if (recipe != null) {
+        if (recipe != null && !this.hasUnresolvedIngredients(recipeId, fileName)) {
             ConfigurationSection ceRecipe = recipesSection.createSection(baseRecipeId);
             recipe.serialize(ceRecipe);
         }
@@ -801,7 +819,7 @@ public class IAConverter extends Converter {
             }
 
             CookingRecipe cookingRecipe = this.buildCookingRecipe(iaRecipe, recipeType, recipeId, fileName);
-            if (cookingRecipe == null) {
+            if (cookingRecipe == null || this.hasUnresolvedIngredients(recipeId, fileName)) {
                 continue;
             }
 
@@ -913,6 +931,7 @@ public class IAConverter extends Converter {
                         .register("recipe", recipeId)
                         .register("file", fileName);
                 this.logDebug(Message.WARNING__CONVERTER__IA__RECIPES__UNKNOWN_ITEM_REFERENCE, Logger.LogType.WARNING, placeholderBuilder.build());
+                this.unresolvedIngredients.get().add(itemReference);
                 return null;
             }
         }
@@ -932,6 +951,7 @@ public class IAConverter extends Converter {
                 .register("recipe", recipeId)
                 .register("file", fileName);
         this.logDebug(Message.WARNING__CONVERTER__IA__RECIPES__ITEM_REFERENCE_CONVERSION_FAILURE, Logger.LogType.WARNING, placeholderBuilder.build());
+        this.unresolvedIngredients.get().add(itemReference);
         return null;
     }
 
