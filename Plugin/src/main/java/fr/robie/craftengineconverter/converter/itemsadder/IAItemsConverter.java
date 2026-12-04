@@ -511,10 +511,15 @@ public class IAItemsConverter extends ItemConverter {
 
     @Override
     public void convertFood() {
-        ConfigurationSection consumableSection = this.iaItemSection.getConfigurationSection("consumable");
+        // ItemsAdder reads a food section first and then consumable, and the saturation from saturation or
+        // saturation_modifier.
+        ConfigurationSection consumableSection = this.iaItemSection.getConfigurationSection("food");
+        if (this.isNull(consumableSection)) {
+            consumableSection = this.iaItemSection.getConfigurationSection("consumable");
+        }
         if (this.isNotNull(consumableSection)) {
             int nutrition = consumableSection.getInt("nutrition", -1);
-            float saturation = (float) consumableSection.getDouble("saturation", -1.0);
+            float saturation = (float) consumableSection.getDouble("saturation", consumableSection.getDouble("saturation_modifier", -1.0));
             if (nutrition >= 0 && saturation >= 0) {
                 this.craftEngineItemsConfiguration.addItemConfiguration(new FoodConfiguration(nutrition, saturation));
             }
@@ -1377,7 +1382,7 @@ public class IAItemsConverter extends ItemConverter {
     private static final Set<String> HANDLED_ITEM_KEYS = Set.of(
             "name", "display_name", "lore", "resource", "graphics", "durability", "item_flags",
             "attribute_modifiers", "enchants", "item_model", "max_stack_size", "glint", "drop", "tooltip_style",
-            "consumable", "jukebox_disc", "equipment", "specific_properties", "behaviours");
+            "consumable", "food", "jukebox_disc", "equipment", "specific_properties", "behaviours");
 
     /** Keys under behaviours.furniture that convertFurniture reads; the rest are reported as left out. */
     private static final Set<String> HANDLED_FURNITURE_KEYS = Set.of(
