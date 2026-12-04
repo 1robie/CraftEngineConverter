@@ -341,6 +341,10 @@ public class IAConverter extends Converter {
 
             int scaleRatio = imageSection.getInt("scale_ratio", 0);
             int yPosition = imageSection.getInt("y_position", 0);
+            if (scaleRatio <= 0 && this.isValidString(path)) {
+                // ItemsAdder sizes an image without scale_ratio by its PNG; a height of 0 drew nothing.
+                scaleRatio = this.fontImageHeight(path, namespace);
+            }
 
             bitmap.setAscent(yPosition).setHeight(scaleRatio < yPosition && scaleRatio == 0 ? yPosition : scaleRatio);
 
@@ -356,6 +360,49 @@ public class IAConverter extends Converter {
         if (convertedImages > 0) {
             this.saveConvertedConfig(convertedConfig, configFile, sourceFile, outputBase, "images", "image");
         }
+    }
+
+    /**
+     * The pixel height of a font image's PNG, or 0 when it cannot be found. ItemsAdder keeps textures in
+     * {@code contents/<namespace>/textures} or {@code contents/<folder>/resourcepack/assets/<namespace>/textures}.
+     */
+    private int fontImageHeight(String path, String namespace) {
+        String texture = path.endsWith(".png") ? path : path + ".png";
+        String textureNamespace = namespace;
+        int colon = texture.indexOf(':');
+        if (colon >= 0) {
+            textureNamespace = texture.substring(0, colon);
+            texture = texture.substring(colon + 1);
+        }
+        File contents = new File("plugins/" + this.converterName + "/contents");
+        List<File> candidates = new ArrayList<>();
+        candidates.add(new File(contents, textureNamespace + "/textures/" + texture));
+        File[] packs = contents.listFiles(File::isDirectory);
+        if (packs != null) {
+            for (File pack : packs) {
+                candidates.add(new File(pack, "resourcepack/assets/" + textureNamespace + "/textures/" + texture));
+            }
+        }
+        for (File candidate : candidates) {
+            if (!candidate.isFile()) {
+                continue;
+            }
+            try (javax.imageio.stream.ImageInputStream input = javax.imageio.ImageIO.createImageInputStream(candidate)) {
+                java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) {
+                    continue;
+                }
+                javax.imageio.ImageReader reader = readers.next();
+                try {
+                    reader.setInput(input);
+                    return reader.getHeight(0);
+                } finally {
+                    reader.dispose();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return 0;
     }
 
     @Override
