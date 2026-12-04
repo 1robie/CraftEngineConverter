@@ -1911,6 +1911,7 @@ public class NexoItemConverter extends ItemConverter {
 
         GenerationConfiguration generation = new GenerationConfiguration(parent);
         String modelPath = null;
+        boolean missingParticle = false;
 
         for (String textureKey : textureKeys) {
             String texturePath;
@@ -1928,13 +1929,26 @@ public class NexoItemConverter extends ItemConverter {
                     modelPath = finalTexturePath;
                 }
             } else {
+                // A parent lists every key it can take, and a pack sets only the ones it uses: block/block alone
+                // names 38, and cube needs a particle most packs leave out. Stopping at the first missing key threw
+                // the whole model away, and with it any custom block built on it.
+                missingParticle |= textureKey.equals("particle");
                 Placeholder.Builder builder = Placeholder.builder();
                 builder.register("item", this.itemId);
                 builder.register("parent", parent);
                 builder.register("key", textureKey);
                 Logger.debug(Message.WARNING__CONVERTER__NEXO__MODEL__GENERATED__MISSING_TEXTURE_KEY, builder.build());
-                return;
             }
+        }
+
+        if (modelPath == null) {
+            // Not one of the parent's keys was set: there is nothing to build a model from.
+            Logger.debug(Message.WARNING__CONVERTER__NEXO__MODEL__GENERATED__MISSING_TEXTURE, Placeholder.of("item", this.itemId, "parent", parent));
+            return;
+        }
+        if (missingParticle) {
+            // As vanilla block models do, break particles fall back to the model's main texture.
+            generation.addTexture("particle", modelPath);
         }
 
         if (modelPath != null) {
