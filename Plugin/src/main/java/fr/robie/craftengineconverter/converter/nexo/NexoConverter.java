@@ -342,7 +342,7 @@ public class NexoConverter extends Converter {
         }
     }
 
-    private void processRecipeConfigFile(ConfigFile configFile, File outputFolder, @Nullable RecipeType recipeType, BukkitProgressBar progress) {
+    private void processRecipeConfigFile(ConfigFile configFile, File outputFolder, @Nullable RecipeType fileRecipeType, BukkitProgressBar progress) {
         File recipeFile = configFile.sourceFile();
         YamlConfiguration config = configFile.config();
 
@@ -366,7 +366,7 @@ public class NexoConverter extends Converter {
 
         Set<String> keys = config.getKeys(false);
 
-        if (recipeType == null) {
+        if (fileRecipeType == null) {
             this.logDebug(Message.WARNING__CONVERTER__NEXO__RECIPE__COULD_NOT_DETERMINE_RECIPE_TYPE, Logger.LogType.WARNING, Placeholder.of("file", recipeFile.getAbsolutePath()));
             keys.forEach(key -> progress.increment());
             return;
@@ -383,6 +383,10 @@ public class NexoConverter extends Converter {
                 continue;
             }
 
+            // Nexo has one smithing type: a recipe naming a trim_pattern applies that trim, any other transforms.
+            RecipeType recipeType = fileRecipeType == RecipeType.SMITHING_TRANSFORM && this.isValidString(recipeSection.getString("trim_pattern"))
+                    ? RecipeType.SMITHING_TRIM
+                    : fileRecipeType;
             String finalRecipeId = recipeType.name().toLowerCase(Locale.ROOT) + ":" + key;
             ConfigurationSection ceRecipeSection = recipesSection.createSection(finalRecipeId);
             AbstractRecipe recipe = null;
@@ -487,7 +491,9 @@ public class NexoConverter extends Converter {
                         transform.setAddition(addition);
                     }
 
-                    if (recipeSection.contains("copy_meta") && !recipeSection.getBoolean("copy_meta", true)) {
+                    // copy_components is Nexo's key; copy_meta is the older name it still migrates.
+                    if (!recipeSection.getBoolean("copy_components", true)
+                            || (recipeSection.contains("copy_meta") && !recipeSection.getBoolean("copy_meta", true))) {
                         transform.setMergeComponents(false);
                     }
 
@@ -530,6 +536,11 @@ public class NexoConverter extends Converter {
                     String addition = this.getIngredient(recipeSection, "addition", finalRecipeId);
                     if (this.isValidString(addition)) {
                         trim.setAddition(addition);
+                    }
+
+                    String pattern = recipeSection.getString("trim_pattern");
+                    if (this.isValidString(pattern)) {
+                        trim.setPattern(pattern.contains(":") ? pattern : "minecraft:" + pattern);
                     }
 
                     recipe = trim;
