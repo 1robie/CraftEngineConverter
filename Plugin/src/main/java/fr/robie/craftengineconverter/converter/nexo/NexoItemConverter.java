@@ -637,9 +637,8 @@ public class NexoItemConverter extends ItemConverter {
             }
         }
 
-        if (!consumeEffects.isEmpty()) {
-            this.craftEngineItemsConfiguration.addItemConfiguration(new ConsumableConfiguration(sound, hasConsumeParticles, consumeSeconds, animation, consumeEffects));
-        }
+        // A consumable needs no effects: it can only be eaten, or exist for its sound, animation and eat time.
+        this.craftEngineItemsConfiguration.addItemConfiguration(new ConsumableConfiguration(sound, hasConsumeParticles, consumeSeconds, animation, consumeEffects));
     }
 
     @Override
