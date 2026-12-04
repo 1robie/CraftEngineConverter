@@ -275,39 +275,9 @@ public class IAItemsConverter extends ItemConverter {
                 }
 
                 for (String attributeKey : slotSection.getKeys(false)) {
-                    if (slotSection.isConfigurationSection(attributeKey)) {
-                        ConfigurationSection attributeSection = slotSection.getConfigurationSection(attributeKey);
-                        if (this.isNull(attributeSection)) {
-                            continue;
-                        }
-
-                        Attribute attribute = this.getAttributeByKey(attributeKey);
-                        if (attribute == null) {
-                            continue;
-                        }
-
-                        double value = attributeSection.getDouble("value", 0.0);
-                        String operationStr = attributeSection.getString("operation", "add_value").toUpperCase(Locale.ROOT);
-                        net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation operation;
-                        try {
-                            if (operationStr.equalsIgnoreCase("multiply_base")) {
-                                operation = VanillaAttributeModifier.Operation.ADD_MULTIPLIED_BASE;
-                            } else {
-                                operation = VanillaAttributeModifier.Operation.valueOf(operationStr);
-                            }
-                        } catch (Exception e) {
-                            Logger.debug("[IAItemsConverter] Invalid operation " + operationStr + " for attribute " + attributeKey + " for item " + this.itemId + ", defaulting to ADD_VALUE");
-                            operation = net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation.ADD_VALUE;
-                        }
-                        attributeModifiers.add(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier(attribute.name(), slot, null, value, operation, null));
-                    } else {
-                        Attribute attribute = this.getAttributeByKey(attributeKey);
-                        if (attribute == null) {
-                            continue;
-                        }
-
-                        double amount = slotSection.getDouble(attributeKey);
-                        attributeModifiers.add(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier(attribute.name(), slot, null, amount, net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation.ADD_VALUE, null));
+                    fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier modifier = this.iaAttributeModifier(slotSection, attributeKey, slot);
+                    if (modifier != null) {
+                        attributeModifiers.add(modifier);
                     }
                 }
             }
@@ -316,6 +286,45 @@ public class IAItemsConverter extends ItemConverter {
                 this.craftEngineItemsConfiguration.addItemConfiguration(new AttributeModifiersConfiguration(attributeModifiers));
             }
         }
+    }
+
+    /**
+     * One ItemsAdder attribute entry: {@code <attribute>: <value>}, or a section with {@code value} and
+     * {@code operation}. Null when the attribute is unknown.
+     */
+    @Nullable
+    private fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier iaAttributeModifier(
+            ConfigurationSection slotSection, String attributeKey,
+            net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot slot) {
+        Attribute attribute = this.getAttributeByKey(attributeKey);
+        if (attribute == null) {
+            return null;
+        }
+        double value;
+        String operationName;
+        ConfigurationSection attributeSection = slotSection.getConfigurationSection(attributeKey);
+        if (attributeSection != null) {
+            value = attributeSection.getDouble("value", 0.0);
+            operationName = attributeSection.getString("operation", "add");
+        } else {
+            value = slotSection.getDouble(attributeKey);
+            operationName = "add";
+        }
+        return new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier(
+                attribute.name(), slot, null, value, iaAttributeOperation(operationName), null);
+    }
+
+    /**
+     * ItemsAdder's operation names: add (the default), multiply_base and multiply. Like ItemsAdder, anything else adds.
+     * The vanilla names are accepted too.
+     */
+    static VanillaAttributeModifier.Operation iaAttributeOperation(@Nullable String operationName) {
+        String name = operationName == null ? "" : operationName.toLowerCase(Locale.ROOT);
+        return switch (name) {
+            case "multiply_base", "add_multiplied_base" -> VanillaAttributeModifier.Operation.ADD_MULTIPLIED_BASE;
+            case "multiply", "add_multiplied_total" -> VanillaAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
+            default -> VanillaAttributeModifier.Operation.ADD_VALUE;
+        };
     }
 
     public Attribute getAttributeByKey(String key) {
