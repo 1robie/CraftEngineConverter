@@ -18,6 +18,7 @@ import fr.robie.messageflow.formatter.Placeholder;
 import fr.robie.messageflow.logger.Logger;
 import fr.robie.yamllibrary.ConfigurationSection;
 import fr.robie.yamllibrary.file.YamlConfiguration;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -42,6 +43,7 @@ public abstract class Converter extends ObjectUtils {
     protected final ConverterSettings settings;
     protected final Map<String, List<PackMapping>> packMappings = new HashMap<>();
     protected final UnsupportedFeatures unsupportedFeatures = new UnsupportedFeatures();
+    private volatile Material defaultMaterial;
 
     public Converter(@NotNull CraftEngineConverter plugin, @NotNull String converterName, @NotNull Plugins pluginType) {
         this.plugin = plugin;
@@ -51,6 +53,8 @@ public abstract class Converter extends ObjectUtils {
     }
 
     public CompletableFuture<Void> convert(@NotNull ConverterOption converterOption, @NotNull Optional<Player> optionalPlayer, boolean dryRun, int threadCount) {
+        // Re-read on every run: the setting, or CraftEngine's own config, may have changed since the last one.
+        this.defaultMaterial = null;
         this.settings.createBackup();
         this.settings.setDryRunEnabled(dryRun);
         if (threadCount > 1) {
@@ -67,6 +71,19 @@ public abstract class Converter extends ObjectUtils {
             case PACKS -> this.convertPack(true, optionalPlayer);
         };
         return conversionTask.whenComplete((ignored, throwable) -> this.settings.restoreBackup());
+    }
+
+    /**
+     * The material an item falls back to when its source config names none, resolved once per run.
+     */
+    @NotNull
+    public Material getDefaultMaterial() {
+        Material material = this.defaultMaterial;
+        if (material == null) {
+            material = DefaultMaterialResolver.resolve(this.plugin.getDataFolder());
+            this.defaultMaterial = material;
+        }
+        return material;
     }
 
     public CompletableFuture<Void> convertAll(Optional<Player> player) {
