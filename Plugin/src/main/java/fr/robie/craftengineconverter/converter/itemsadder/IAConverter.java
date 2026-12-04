@@ -150,6 +150,8 @@ public class IAConverter extends Converter {
                     String namespace = config.getString("info.namespace", configFile.sourceFile().getName().replace(".yml", ""));
                     this.convertArmorSection(config.getConfigurationSection("equipments"), convertedConfig, namespace, true);
                     this.convertArmorSection(config.getConfigurationSection("armors_rendering"), convertedConfig, namespace, false);
+                    // The older name ItemsAdder still reads.
+                    this.convertArmorSection(config.getConfigurationSection("legacy_armor_renderings"), convertedConfig, namespace, false);
                 },
                 configFile -> {
                     ConfigurationSection originalItems = configFile.config().getConfigurationSection("items");

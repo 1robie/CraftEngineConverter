@@ -502,15 +502,19 @@ public class IAItemsConverter extends ItemConverter {
             return;
         }
 
-        String assetId = equipmentSection.getString("id");
-        if (!this.isValidString(assetId)) {
-            return;
-        }
-
-        assetId = this.namespaced(assetId, this.namespace);
         EquipmentSlot equipmentSlot = this.resolveEquipmentSlot(equipmentSection);
-
-        this.craftEngineItemsConfiguration.addItemConfiguration(new EquippableConfiguration(assetId, equipmentSlot));
+        // ItemsAdder's migration moves specific_properties.armor.custom_armor here, as legacy_armor_rendering_id; it
+        // names an armors_rendering entry just as id names an equipments one.
+        String assetId = equipmentSection.getString("id");
+        if (!this.isValidString(assetId) && !this.iaItemSection.contains("specific_properties.armor.custom_armor")) {
+            assetId = equipmentSection.getString("legacy_armor_rendering_id");
+        }
+        if (this.isValidString(assetId)) {
+            assetId = this.namespaced(assetId, this.namespace);
+            this.setAssetId(assetId);
+            this.craftEngineItemsConfiguration.addItemConfiguration(new EquippableConfiguration(assetId, equipmentSlot));
+        }
+        // Attributes apply with or without an equipment model.
         this.applySlotAttributeModifiers(equipmentSection, equipmentSlot);
     }
 
