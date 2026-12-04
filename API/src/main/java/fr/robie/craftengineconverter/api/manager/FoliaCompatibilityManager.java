@@ -78,8 +78,22 @@ public record FoliaCompatibilityManager(FoliaLib foliaLib) {
         this.foliaLib.getScheduler().runAsync(wrappedTask -> task.run());
     }
 
+    /**
+     * Runs a task off the main thread; the future completes when it finishes, exceptionally if it throws. FoliaLib's
+     * own future is completed only after the task returns, so a task that threw left it pending for ever, and
+     * anything waiting on it with it.
+     */
     public CompletableFuture<Void> runAsyncComplatable(Runnable task) {
-        return this.foliaLib.getScheduler().runAsync(wrappedTask -> task.run());
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        this.foliaLib.getScheduler().runAsync(wrappedTask -> {
+            try {
+                task.run();
+                done.complete(null);
+            } catch (Throwable throwable) {
+                done.completeExceptionally(throwable);
+            }
+        });
+        return done;
     }
 
     /**

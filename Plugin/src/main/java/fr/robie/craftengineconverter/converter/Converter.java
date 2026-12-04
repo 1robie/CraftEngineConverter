@@ -74,14 +74,35 @@ public abstract class Converter extends ObjectUtils {
             optionalPlayer.ifPresent(player -> player.sendMessage(message));
             return CompletableFuture.failedFuture(new IllegalStateException(message));
         }
-        // Re-read on every run: the setting, or CraftEngine's own config, may have changed since the last one.
-        this.defaultMaterial = null;
-        this.settings.createBackup();
-        this.settings.setDryRunEnabled(dryRun);
-        if (threadCount > 1) {
-            this.settings.setThreadCount(threadCount);
+        CompletableFuture<Void> conversionTask;
+        try {
+            // Re-read on every run: the setting, or CraftEngine's own config, may have changed since the last one.
+            this.defaultMaterial = null;
+            this.settings.createBackup();
+            this.settings.setDryRunEnabled(dryRun);
+            if (threadCount > 1) {
+                this.settings.setThreadCount(threadCount);
+            }
+            conversionTask = this.startConversion(converterOption, optionalPlayer);
+        } catch (RuntimeException e) {
+            // Thrown before the completion handler below is attached: release the converter here, or it stays busy
+            // until a restart.
+            this.settings.restoreBackup();
+            this.converting.set(false);
+            Logger.error("The " + this.converterName + " conversion failed to start", e);
+            return CompletableFuture.failedFuture(e);
         }
-        CompletableFuture<Void> conversionTask = switch (converterOption) {
+        return conversionTask.whenComplete((ignored, throwable) -> {
+            this.settings.restoreBackup();
+            this.converting.set(false);
+            if (throwable != null) {
+                Logger.error("The " + this.converterName + " conversion stopped on an error", throwable);
+            }
+        });
+    }
+
+    private CompletableFuture<Void> startConversion(@NotNull ConverterOption converterOption, @NotNull Optional<Player> optionalPlayer) {
+        return switch (converterOption) {
             case ALL -> this.convertAll(optionalPlayer);
             case ITEMS -> this.convertItems(true, optionalPlayer);
             case EMOJIS -> this.convertEmojis(true, optionalPlayer);
@@ -91,10 +112,6 @@ public abstract class Converter extends ObjectUtils {
             case RECIPES -> this.convertRecipes(true, optionalPlayer);
             case PACKS -> this.convertPack(true, optionalPlayer);
         };
-        return conversionTask.whenComplete((ignored, throwable) -> {
-            this.settings.restoreBackup();
-            this.converting.set(false);
-        });
     }
 
     /**
