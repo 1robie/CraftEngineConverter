@@ -1064,9 +1064,50 @@ public class IAItemsConverter extends ItemConverter {
             blockSettings.setResistance(3_600_000f);
         }
 
-        // TODO: implement break tools blacklist/whitelist conversion
-        List<String> breakToolsBlackList = iaBlockSection.getStringList("break_tools_blacklist");
-        List<String> breakToolsWhiteList = iaBlockSection.getStringList("break_tools_whitelist");
+        this.configureBreakTools(iaBlockSection, blockSettings);
+    }
+
+    /**
+     * ItemsAdder's {@code break_tools_whitelist}: only matching tools break the block. An entry is a custom item id,
+     * {@code HAND}, or part of a material name ({@code PICKAXE} matches every pickaxe). CraftEngine takes the matching
+     * items as correct tools, and a dig speed of 0 for any other keeps them from breaking it. CraftEngine cannot
+     * name an empty hand or every item but some, so {@code HAND} and the blacklist are reported instead.
+     */
+    private void configureBreakTools(ConfigurationSection iaBlockSection, BlockSettings blockSettings) {
+        if (!iaBlockSection.getStringList("break_tools_blacklist").isEmpty()) {
+            this.reportUnsupported("break_tools_blacklist");
+        }
+        List<String> whitelist = iaBlockSection.getStringList("break_tools_whitelist");
+        if (whitelist.isEmpty()) {
+            return;
+        }
+        Set<String> correctTools = new LinkedHashSet<>();
+        boolean hand = false;
+        for (String entry : whitelist) {
+            if (entry.equalsIgnoreCase("HAND")) {
+                hand = true;
+            } else if (entry.contains(":")) {
+                correctTools.add(entry.toLowerCase(Locale.ROOT));
+            } else {
+                String part = entry.toUpperCase(Locale.ROOT);
+                for (Material material : Material.values()) {
+                    if (material.isItem() && !material.isLegacy() && material.name().contains(part)) {
+                        correctTools.add(material.getKey().asString());
+                    }
+                }
+            }
+        }
+        if (hand) {
+            this.reportUnsupported("break_tools_whitelist.HAND");
+        }
+        if (correctTools.isEmpty()) {
+            return;
+        }
+        blockSettings.setRequireCorrectTools(true);
+        blockSettings.setCorrectTools(new ArrayList<>(correctTools));
+        if (!hand) {
+            blockSettings.setIncorrectToolDigSpeed(0f);
+        }
     }
 
     /**
