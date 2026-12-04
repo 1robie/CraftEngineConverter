@@ -1158,6 +1158,8 @@ public class NexoConverter extends Converter {
             }
             CountDownLatch latch = new CountDownLatch(1);
             AtomicReference<Exception> errorRef = new AtomicReference<>();
+            // Zips extracted for copying; queued copies read from them, so they go only once those copies are done.
+            List<File> extractedZips = new ArrayList<>();
 
             try {
                 File outputAssetsFolder = new File(outputPackFile, "assets");
@@ -1172,7 +1174,7 @@ public class NexoConverter extends Converter {
                                 File externalPackAssetsFolder = new File(externalPack, "assets");
                                 this.copyAssetsFolder(externalPackAssetsFolder, outputAssetsFolder, externalPack.getName(), progress, executor, latch, errorRef, useMultiThread);
                             } else if (externalPack.isFile() && externalPack.getName().endsWith(".zip")) {
-                                this.extractAndCopyZipAssets(externalPack, outputAssetsFolder, externalPack.getName().replace(".zip", ""), progress, executor, latch, errorRef, useMultiThread);
+                                this.extractAndCopyZipAssets(externalPack, outputAssetsFolder, externalPack.getName().replace(".zip", ""), progress, executor, latch, errorRef, useMultiThread, extractedZips);
                             }
                         }
                     }
@@ -1197,6 +1199,9 @@ public class NexoConverter extends Converter {
                 if (executor != null && !executor.isShutdown()) {
                     executor.shutdownNow();
                 }
+                for (File extracted : extractedZips) {
+                    FileUtils.deleteDirectory(extracted);
+                }
             }
 
             JsonFileValidator jsonFileValidator = new JsonFileValidator(this.plugin, outputPackFile, optionalPlayer);
@@ -1214,32 +1219,36 @@ public class NexoConverter extends Converter {
     private void extractAndCopyZipAssets(File zipFile, File outputAssetsFolder, String packName,
                                          BukkitProgressBar progress, ExecutorService executor,
                                          CountDownLatch latch, AtomicReference<Exception> errorRef,
-                                         boolean useMultiThread) {
-        File tempDir = new File(this.plugin.getDataFolder(), "temp/zip_extract_" + System.currentTimeMillis());
+                                         boolean useMultiThread, List<File> extractedZips) {
+        File tempDir = new File(this.plugin.getDataFolder(), "temp/zip_extract_" + System.nanoTime());
 
         if (!this.settings.dryRunEnabled() && !tempDir.exists() && !tempDir.mkdirs()) {
             this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", tempDir.getName(), "path", tempDir.getAbsolutePath()));
             return;
         }
 
+        // With several threads, the copies below are only queued: they run once every pack has been queued, and read
+        // from tempDir when they do. Extraction therefore has to finish first, and tempDir has to outlive the copies -
+        // deleting it here left every queued copy failing with NoSuchFileException, and the zip's assets missing.
+        boolean deleteHere = true;
         try {
-            this.extractZip(zipFile.toPath(), tempDir.toPath(), progress, executor, latch, errorRef, useMultiThread);
+            this.extractZip(zipFile.toPath(), tempDir.toPath(), progress, executor, latch, errorRef, false);
 
             File extractedAssetsFolder = new File(tempDir, "assets");
             if (extractedAssetsFolder.exists() && extractedAssetsFolder.isDirectory()) {
                 this.copyAssetsFolder(extractedAssetsFolder, outputAssetsFolder, packName, progress, executor, latch, errorRef, useMultiThread);
+                if (useMultiThread) {
+                    extractedZips.add(tempDir);
+                    deleteHere = false;
+                }
             } else if (!this.settings.dryRunEnabled()) {
                 this.logDebug(Message.WARNING__NO_ASSETS_FOLDER, Logger.LogType.INFO, Placeholder.of("zip", zipFile.getName()));
-            }
-
-            if (!this.settings.dryRunEnabled()) {
-                FileUtils.deleteDirectory(tempDir);
             }
         } catch (IOException e) {
             Logger.error(Message.ERROR__CONVERTER__NEXO__PACK__ZIP_EXTRACT_FAILURE, e, Placeholder.of("file", zipFile.getName()));
             errorRef.compareAndSet(null, e);
         } finally {
-            if (!this.settings.dryRunEnabled() && tempDir.exists()) {
+            if (deleteHere && !this.settings.dryRunEnabled() && tempDir.exists()) {
                 FileUtils.deleteDirectory(tempDir);
             }
         }
