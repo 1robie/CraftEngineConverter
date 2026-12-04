@@ -13,7 +13,7 @@ import fr.robie.craftengineconverter.api.configuration.recipe.ingredient.Craftin
 import fr.robie.craftengineconverter.api.configuration.recipe.ingredient.RecipeResult;
 import fr.robie.craftengineconverter.api.configuration.recipe.smithing.SmithingTransformRecipe;
 import fr.robie.craftengineconverter.api.configuration.sound.JukeboxSongConfiguration;
-import fr.robie.craftengineconverter.api.configuration.sound.SimpleSound;
+import fr.robie.craftengineconverter.api.configuration.sound.ComplexSound;
 import fr.robie.craftengineconverter.api.configuration.sound.SoundConfiguration;
 import fr.robie.craftengineconverter.api.enums.ArmorConverter;
 import fr.robie.craftengineconverter.api.enums.ConverterOption;
@@ -691,10 +691,25 @@ public class IAConverter extends Converter {
             String finalSoundId = namespace + ":" + soundId;
             try {
                 SoundConfiguration soundConfig = new SoundConfiguration();
+                ConfigurationSection settings = section.getConfigurationSection("settings");
+                soundConfig.setReplace(settings != null && settings.getBoolean("replace", false));
 
+                // ItemsAdder takes one path, a list of paths, or variant* sections that each carry their own path
+                // and may override settings. Only the single path was converted, and none of the settings.
                 String path = section.getString("path");
                 if (this.isValidString(path)) {
-                    soundConfig.addSound(new SimpleSound(this.cleanPath(path)));
+                    soundConfig.addSound(this.iaSound(path, settings, null));
+                }
+                for (String listedPath : section.getStringList("paths")) {
+                    if (this.isValidString(listedPath)) {
+                        soundConfig.addSound(this.iaSound(listedPath, settings, null));
+                    }
+                }
+                for (String key : section.getKeys(false)) {
+                    ConfigurationSection variant = key.startsWith("variant") ? section.getConfigurationSection(key) : null;
+                    if (variant != null && this.isValidString(variant.getString("path"))) {
+                        soundConfig.addSound(this.iaSound(variant.getString("path"), settings, variant));
+                    }
                 }
 
                 String subtitle = section.getString("settings.subtitle");
@@ -706,8 +721,12 @@ public class IAConverter extends Converter {
                 soundConfig.serialize(ceSoundSection);
 
                 ConfigurationSection jukeboxSection = section.getConfigurationSection("jukebox");
-                if (this.isNotNull(jukeboxSection)) {
+                if (this.isNotNull(jukeboxSection) && jukeboxSection.getBoolean("enabled", true)) {
                     JukeboxSongConfiguration jukeboxConfig = new JukeboxSongConfiguration().setSound(finalSoundId);
+                    jukeboxConfig.setComparatorOutput(jukeboxSection.getInt("comparator_output", 15));
+                    if (settings != null && settings.getDouble("duration_seconds", 0) > 0) {
+                        jukeboxConfig.setLength(settings.getDouble("duration_seconds"));
+                    }
 
                     String description = jukeboxSection.getString("description");
                     if (this.isValidString(description)) {
@@ -729,6 +748,32 @@ public class IAConverter extends Converter {
         if (convertedCount > 0) {
             this.saveConvertedConfig(convertedConfig, configFile, soundFile, outputFolder, "sounds", "sound");
         }
+    }
+
+    /** One sound file, with a variant's own settings over the sound's {@code settings} section. */
+    private ComplexSound iaSound(String path, @Nullable ConfigurationSection settings, @Nullable ConfigurationSection variant) {
+        ComplexSound sound = new ComplexSound(this.cleanPath(path));
+        sound.setVolume((float) iaSoundSetting(variant, settings, "volume", 1.0));
+        sound.setPitch((float) iaSoundSetting(variant, settings, "pitch", 1.0));
+        sound.setWeight((int) iaSoundSetting(variant, settings, "weight", 1));
+        sound.setAttenuationDistance((int) iaSoundSetting(variant, settings, "attenuation_distance", 16));
+        sound.setStream(iaSoundFlag(variant, settings, "stream"));
+        sound.setPreload(iaSoundFlag(variant, settings, "preload"));
+        return sound;
+    }
+
+    private static double iaSoundSetting(@Nullable ConfigurationSection variant, @Nullable ConfigurationSection settings, String key, double fallback) {
+        if (variant != null && variant.contains(key)) {
+            return variant.getDouble(key, fallback);
+        }
+        return settings != null ? settings.getDouble(key, fallback) : fallback;
+    }
+
+    private static boolean iaSoundFlag(@Nullable ConfigurationSection variant, @Nullable ConfigurationSection settings, String key) {
+        if (variant != null && variant.contains(key)) {
+            return variant.getBoolean(key, false);
+        }
+        return settings != null && settings.getBoolean(key, false);
     }
 
     @Override
