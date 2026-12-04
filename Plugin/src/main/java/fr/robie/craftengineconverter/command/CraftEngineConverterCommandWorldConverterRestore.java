@@ -24,6 +24,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntitySnapshot;
 import org.jetbrains.annotations.NotNull;
 
@@ -256,12 +257,29 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         }));
     }
 
-    private void removeConvertedFurniture(Location location) {
-        location.getWorld().getNearbyEntities(location, 1, 1, 1).forEach(entity -> {
-            if (CraftEngineFurniture.isFurniture(entity)) {
-                CraftEngineFurniture.remove(entity);
+    /**
+     * Removes the CraftEngine furniture that replaced the entity recorded at {@code entityLocation}, and only that.
+     * <p>
+     * The converters place furniture half a block below the entity they replace. Removing every furniture within a
+     * block also removed whatever players had placed next to it since, which no history records.
+     */
+    private void removeConvertedFurniture(Location entityLocation) {
+        Location placed = entityLocation.clone().add(0, -0.5, 0);
+        Entity nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (Entity entity : placed.getWorld().getNearbyEntities(placed, 1, 1, 1)) {
+            if (!CraftEngineFurniture.isFurniture(entity)) {
+                continue;
             }
-        });
+            double distance = entity.getLocation().distanceSquared(placed);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = entity;
+            }
+        }
+        if (nearest != null) {
+            CraftEngineFurniture.remove(nearest);
+        }
     }
 
     /** Runs one step of a restore; if it fails, the restore ends and can be started again. */
