@@ -393,8 +393,8 @@ public class IAConverter extends Converter {
                         }
                         ConfigurationSection entries = translationSection.getConfigurationSection("entries");
                         List<String> languages = translationSection.getStringList("languages");
-                        if (entries != null) {
-                            totalEntries += entries.getKeys(false).size() * languages.size();
+                        if (entries != null && translationSection.getBoolean("enabled", true)) {
+                            totalEntries += langEntryKeys(entries).size() * languages.size();
                         }
                     }
                 }
@@ -402,7 +402,7 @@ public class IAConverter extends Converter {
             if (yamlConfiguration.isConfigurationSection("dictionary")) {
                 ConfigurationSection dictionarySection = yamlConfiguration.getConfigurationSection("dictionary");
                 if (dictionarySection != null) {
-                    totalEntries += dictionarySection.getKeys(false).size();
+                    totalEntries += langEntryKeys(dictionarySection).size();
                 }
             }
         }
@@ -442,7 +442,7 @@ public class IAConverter extends Converter {
         if (minecraftLangOverwrite != null) {
             for (String translationGroup : minecraftLangOverwrite.getKeys(false)) {
                 ConfigurationSection section = minecraftLangOverwrite.getConfigurationSection(translationGroup);
-                if (section == null) {
+                if (section == null || !section.getBoolean("enabled", true)) {
                     continue;
                 }
 
@@ -450,9 +450,12 @@ public class IAConverter extends Converter {
                 List<String> languages = section.getStringList("languages");
 
                 if (entries != null) {
+                    // These replace the game's own client strings, which is CraftEngine's lang section; its
+                    // translations section is the server-side i18n and never reached the client. ALL is every
+                    // locale in ItemsAdder, and CraftEngine's lang section names that "all" (it was "en" here).
                     for (String langKey : languages) {
-                        String ceLangKey = langKey.equalsIgnoreCase("ALL") ? "en" : langKey.toLowerCase(Locale.ROOT);
-                        this.writeTranslation(configFile, ceTranslation, progressBar, entries, ceLangKey);
+                        String ceLangKey = langKey.equalsIgnoreCase("ALL") ? "all" : langKey.toLowerCase(Locale.ROOT);
+                        this.writeTranslation(configFile, ceTranslation, progressBar, entries, "lang", ceLangKey);
                     }
                 }
             }
@@ -460,14 +463,28 @@ public class IAConverter extends Converter {
         ConfigurationSection dictionarySection = toTranslate.getConfigurationSection("dictionary");
         if (dictionarySection != null) {
             String dictionaryLang = toTranslate.getString("info.dictionary-lang", "en").toLowerCase(Locale.ROOT);
-            this.writeTranslation(configFile, ceTranslation, progressBar, dictionarySection, dictionaryLang);
+            this.writeTranslation(configFile, ceTranslation, progressBar, dictionarySection, "translations", dictionaryLang);
         }
     }
 
-    private void writeTranslation(ConfigFile configFile, YamlConfiguration ceTranslation, BukkitProgressBar progressBar, ConfigurationSection dictionarySection, String dictionaryLang) {
-        for (String dictKey : dictionarySection.getKeys(false)) {
+    /**
+     * The translation keys of an entries section. Unquoted keys such as {@code item.minecraft.stick} load as nested
+     * sections, so the top level alone held only {@code item}: read every leaf, as ItemsAdder does.
+     */
+    private static List<String> langEntryKeys(ConfigurationSection entries) {
+        List<String> keys = new ArrayList<>();
+        for (String key : entries.getKeys(true)) {
+            if (!entries.isConfigurationSection(key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    private void writeTranslation(ConfigFile configFile, YamlConfiguration ceTranslation, BukkitProgressBar progressBar, ConfigurationSection dictionarySection, String ceSection, String dictionaryLang) {
+        for (String dictKey : langEntryKeys(dictionarySection)) {
             try {
-                String ceDictKey = "translations\\" + dictionaryLang + "\\" + dictKey;
+                String ceDictKey = ceSection + "\\" + dictionaryLang + "\\" + dictKey;
                 ceTranslation.set(ceDictKey, dictionarySection.getString(dictKey));
             } catch (Exception e) {
                 Placeholder.Builder placeholderBuilder = Placeholder.builder();
