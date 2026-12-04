@@ -762,7 +762,7 @@ public class IAConverter extends Converter {
             ConfigurationSection ingredients = iaRecipe.getConfigurationSection("ingredients");
             if (this.isNotNull(ingredients)) {
                 for (String key : ingredients.getKeys(false)) {
-                    String ingredientName = ingredients.getString(key);
+                    String ingredientName = this.ingredientReference(ingredients, key);
                     String convertedIngredient = this.convertItemReference(ingredientName, recipeId, fileName);
                     if (this.isValidString(convertedIngredient)) {
                         shapelessRecipe.addIngredient(new CraftingIngredient(convertedIngredient));
@@ -778,7 +778,7 @@ public class IAConverter extends Converter {
             Set<String> definedKeys = new HashSet<>();
             if (this.isNotNull(ingredients)) {
                 for (String key : ingredients.getKeys(false)) {
-                    String ingredientName = ingredients.getString(key);
+                    String ingredientName = this.ingredientReference(ingredients, key);
                     String convertedIngredient = this.convertItemReference(ingredientName, recipeId, fileName);
                     if (this.isValidString(convertedIngredient)) {
                         shapedRecipe.addIngredient(key, new CraftingIngredient(convertedIngredient));
@@ -919,6 +919,22 @@ public class IAConverter extends Converter {
             case "CAMPFIRE" -> RecipeType.CAMPFIRE_COOKING;
             default -> null;
         };
+    }
+
+    /**
+     * The item a recipe ingredient names. ItemsAdder takes {@code key: ITEM} or a section {@code key: {item: ITEM}};
+     * getString read the section form as nothing, so the slot was left empty and the recipe saved cheaper than
+     * configured. A slot naming no item at all is recorded as unresolved, which skips the recipe.
+     */
+    private @Nullable String ingredientReference(ConfigurationSection ingredients, String key) {
+        String reference = ingredients.isConfigurationSection(key)
+                ? ingredients.getString(key + ".item")
+                : ingredients.getString(key);
+        if (!this.isValidString(reference)) {
+            this.unresolvedIngredients.get().add(key);
+            return null;
+        }
+        return reference;
     }
 
     private @Nullable String convertItemReference(String itemReference, String recipeId, String fileName) {
