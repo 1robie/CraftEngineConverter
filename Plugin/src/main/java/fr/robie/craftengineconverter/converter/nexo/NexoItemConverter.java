@@ -2338,7 +2338,8 @@ public class NexoItemConverter extends ItemConverter {
                 blockSettings.setFallSound(fallSound);
             }
         }
-        double hardness = nexoCustomBlockSection.getDouble("hardness", 2.0);
+        // Nexo's Breakable defaults hardness to 1.0.
+        double hardness = nexoCustomBlockSection.getDouble("hardness", 1.0);
         blockSettings.setHardness((float) hardness);
         boolean canBeBeaconBaseBlock = nexoCustomBlockSection.getBoolean("beacon_base_block", false);
         if (canBeBeaconBaseBlock) {
