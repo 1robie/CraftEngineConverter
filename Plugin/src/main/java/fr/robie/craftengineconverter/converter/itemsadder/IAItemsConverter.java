@@ -1366,7 +1366,9 @@ public class IAItemsConverter extends ItemConverter {
                     case "fuel" -> {
                         ConfigurationSection fuelSection = behavioursSection.getConfigurationSection("fuel");
                         if (this.isNotNull(fuelSection)) {
-                            int burnTicks = fuelSection.getInt("burn_ticks", -1);
+                            // ItemsAdder burns a fuel for 1600 ticks, as long as coal, when burn_ticks is not set,
+                            // and caps it at 32767.
+                            int burnTicks = Math.min(fuelSection.getInt("burn_ticks", 1600), 32767);
                             if (burnTicks > 0) {
                                 this.craftEngineItemsConfiguration.addItemConfiguration(new FuelTimeSettingConfiguration(burnTicks));
                             }
