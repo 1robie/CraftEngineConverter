@@ -180,13 +180,24 @@ public class NexoItemConverter extends ItemConverter {
                 continue;
             }
 
+            // Nexo reads duration in seconds (or with units) and skips an effect without one; vanilla wants ticks.
+            if (effect.get("duration") == null) {
+                continue;
+            }
+            int durationTicks = (int) Math.round(nexoSeconds(effect.get("duration"), 0) * 20);
+            // particles/icon are Nexo's names, has-particles/has-icon Bukkit's; the icon follows the particles.
+            Boolean particles = this.booleanOrNull(effect.containsKey("particles") ? effect.get("particles") : effect.get("has-particles"));
+            Boolean icon = this.booleanOrNull(effect.containsKey("icon") ? effect.get("icon") : effect.get("has-icon"));
+            if (icon == null) {
+                icon = particles;
+            }
             potionContents.addEffect(new PotionContentsConfiguration.CustomEffect(
                     this.namespaced(type.toLowerCase(Locale.ROOT)),
-                    this.intOrDefault(effect.get("duration"), 0),
+                    durationTicks,
                     this.intOrDefault(effect.get("amplifier"), 0),
                     this.booleanOrNull(effect.get("ambient")),
-                    this.booleanOrNull(effect.get("has-particles")),
-                    this.booleanOrNull(effect.get("has-icon"))
+                    particles,
+                    icon
             ));
         }
 
