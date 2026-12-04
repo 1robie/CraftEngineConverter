@@ -17,7 +17,9 @@ public class AttributeModifiersConfiguration implements ItemConfigurationSeriali
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
         ConfigurationSection data = this.getDataSection(itemSection);
-        List<Map<String, Object>> serializedModifiers = new ArrayList<>();
+        // Append rather than replace: an item can get modifiers from more than one source (its own
+        // attribute_modifiers and its equipment's slot modifiers, say), and whichever wrote last used to win.
+        List<Object> serializedModifiers = new ArrayList<>(data.getMapList("attribute-modifiers"));
         for (AttributeModifier modifier : this.attributeModifiers) {
             Map<String, Object> serializedModifier = new HashMap<>();
             serializedModifier.put("type", modifier.type().toLowerCase(Locale.ROOT));

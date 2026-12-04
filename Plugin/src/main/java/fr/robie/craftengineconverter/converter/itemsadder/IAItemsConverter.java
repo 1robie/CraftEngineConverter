@@ -561,6 +561,10 @@ public class IAItemsConverter extends ItemConverter {
             return;
         }
 
+        if (!slotAttributeModifiers.contains("armor")) {
+            // Writing armor: 0 for a section that does not set it would strip the item's vanilla armour.
+            return;
+        }
         double armor = slotAttributeModifiers.getDouble("armor", 0.0);
         fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier modifier = new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier("minecraft:armor", attributeSlot, null, armor, net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation.ADD_VALUE, null);
         this.craftEngineItemsConfiguration.addItemConfiguration(new AttributeModifiersConfiguration(List.of(modifier)));

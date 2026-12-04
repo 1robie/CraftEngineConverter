@@ -76,4 +76,21 @@ class ItemDataPlacementTest {
         assertEquals("<red>Test", item.getString("data.custom-name"));
         assertEquals(4, item.getInt("data.components.minecraft:food.nutrition"));
     }
+
+    @Test
+    void keepsAttributeModifiersFromEverySource() {
+        CraftEngineItemsConfiguration configuration = configuration();
+        var slot = net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot.HEAD;
+        var add = net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation.ADD_VALUE;
+        configuration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifiersConfiguration(
+                java.util.List.of(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier("minecraft:attack_damage", slot, null, 5, add, null))));
+        configuration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifiersConfiguration(
+                java.util.List.of(new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier("minecraft:armor", slot, null, 3, add, null))));
+
+        ConfigurationSection item = serialize(configuration);
+
+        // An item's own modifiers and its equipment's slot modifiers both land here; the second used to replace
+        // the first.
+        assertEquals(2, item.getMapList("data.attribute-modifiers").size());
+    }
 }
