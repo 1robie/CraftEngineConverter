@@ -2587,13 +2587,18 @@ public class NexoItemConverter extends ItemConverter {
         Set<FurniturePlacement> placementKeys = new HashSet<>();
         ConfigurationSection limitedPlacingSection = nexoFurnitureMechanicsSection.getConfigurationSection("limited_placing");
         if (this.isNotNull(limitedPlacingSection)) {
-            if (limitedPlacingSection.getBoolean("floor", false)) {
+            // As in Nexo: until one of floor, wall or roof is switched on, all three are allowed. A section that
+            // only limits the block type or radius used to forbid every placement.
+            boolean anyRestriction = limitedPlacingSection.getBoolean("floor", false)
+                    || limitedPlacingSection.getBoolean("wall", false)
+                    || limitedPlacingSection.getBoolean("roof", false);
+            if (limitedPlacingSection.getBoolean("floor", !anyRestriction)) {
                 placementKeys.add(FurniturePlacement.GROUND);
             }
-            if (limitedPlacingSection.getBoolean("wall", false)) {
+            if (limitedPlacingSection.getBoolean("wall", !anyRestriction)) {
                 placementKeys.add(FurniturePlacement.WALL);
             }
-            if (limitedPlacingSection.getBoolean("roof", false)) {
+            if (limitedPlacingSection.getBoolean("roof", !anyRestriction)) {
                 placementKeys.add(FurniturePlacement.CEILING);
             }
         } else {
