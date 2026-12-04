@@ -2359,12 +2359,16 @@ public class NexoItemConverter extends ItemConverter {
             }
         }
         ConfigurationSection nexoDropSection = nexoCustomBlockSection.getConfigurationSection("drop");
+        if (this.isNull(nexoDropSection)) {
+            // Without a drop section a Nexo block drops itself.
+            blockConfiguration.setLootConfiguration(this.buildDropTable(false, false,
+                    List.of(new CraftEngineItemLoot(this.itemId, 1, 1, 1f)), new ItemEntry(this.itemId)));
+        }
         if (this.isNotNull(nexoDropSection)) {
             boolean dropSelfWithSilktouch = nexoDropSection.getBoolean("silktouch", false);
             boolean fortuneAffectsDrop = nexoDropSection.getBoolean("fortune", false);
             String minimalType = nexoDropSection.getString("minimal_type", null);
             String bestTool = nexoDropSection.getString("best_tool", null);
-            List<Map<?, ?>> loots = nexoDropSection.getMapList("loots");
             if (this.isValidString(minimalType)) {
                 NexoMinimalType nexoMinimalType = null;
                 try {
@@ -2389,7 +2393,7 @@ public class NexoItemConverter extends ItemConverter {
                 }
             }
 
-            List<ItemLoot> itemLoots = this.parseItemLoots(loots);
+            List<ItemLoot> itemLoots = this.nexoDropLoots(nexoDropSection);
 
             blockConfiguration.setLootConfiguration(
                     this.buildDropTable(dropSelfWithSilktouch, fortuneAffectsDrop, itemLoots, new ItemEntry(this.itemId)));
@@ -2564,8 +2568,7 @@ public class NexoItemConverter extends ItemConverter {
             boolean fortuneAffectsDrop = dropSection.getBoolean("fortune", false);
             String minimal_type = dropSection.getString("minimal_type", null);
             String best_tool = dropSection.getString("best_tool", null);
-            List<Map<?, ?>> loots = dropSection.getMapList("loots");
-            List<ItemLoot> itemLoots = this.parseItemLoots(loots);
+            List<ItemLoot> itemLoots = this.nexoDropLoots(dropSection);
             if (this.isValidString(minimal_type) || this.isValidString(best_tool)) {
                 Logger.debug(Message.WARNING__FURNITURE__CUSTOM_DROP_CONDITIONS_NOT_SUPPORTED, Placeholder.of("item", this.itemId));
             }
@@ -2885,6 +2888,21 @@ public class NexoItemConverter extends ItemConverter {
             return section.getValues(false);
         }
         return null;
+    }
+
+    /**
+     * The loots of a Nexo drop section. Like Nexo, {@code loots} may be one loot or a list, and a drop section without
+     * it drops the item itself.
+     */
+    private List<ItemLoot> nexoDropLoots(ConfigurationSection dropSection) {
+        if (!dropSection.contains("loots")) {
+            return List.of(new CraftEngineItemLoot(this.itemId, 1, 1, 1f));
+        }
+        ConfigurationSection single = dropSection.getConfigurationSection("loots");
+        if (single != null) {
+            return this.parseItemLoots(List.of(single.getValues(false)));
+        }
+        return this.parseItemLoots(dropSection.getMapList("loots"));
     }
 
     private List<ItemLoot> parseItemLoots(List<Map<?, ?>> loots) {
