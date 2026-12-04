@@ -987,11 +987,12 @@ public class IAItemsConverter extends ItemConverter {
             blockSettings.setLuminance(lightLevel);
         }
 
-        double hardness = iaBlockSection.getDouble("hardness", 2f);
+        // ItemsAdder's defaults: hardness 0.5, and a blast resistance of -1 (the default) means three times the hardness.
+        double hardness = iaBlockSection.getDouble("hardness", 0.5);
         blockSettings.setHardness((float) hardness);
 
-        double blastResistance = iaBlockSection.getDouble("blast_resistance", 2d);
-        blockSettings.setResistance((float) blastResistance);
+        double blastResistance = iaBlockSection.getDouble("blast_resistance", -1d);
+        blockSettings.setResistance((float) (blastResistance == -1d ? hardness * 3 : blastResistance));
 
         // TODO: implement break tools blacklist/whitelist conversion
         List<String> breakToolsBlackList = iaBlockSection.getStringList("break_tools_blacklist");
