@@ -1030,8 +1030,9 @@ public class IAItemsConverter extends ItemConverter {
     }
 
     private void configureLiquidPlacement(ConfigurationSection blockSection, BlockConfiguration blockConfiguration) {
-        boolean placeableOnWater = blockSection.getBoolean("placeable_on_water", false);
-        boolean placeableOnLava = blockSection.getBoolean("placeable_on_lava", false);
+        // ItemsAdder reads these under placed_model; the bare keys are kept for configs that used them.
+        boolean placeableOnWater = blockSection.getBoolean("placed_model.placeable_on_water", blockSection.getBoolean("placeable_on_water", false));
+        boolean placeableOnLava = blockSection.getBoolean("placed_model.placeable_on_lava", blockSection.getBoolean("placeable_on_lava", false));
 
         if (placeableOnWater || placeableOnLava) {
             OnLiquidBlockBehavior onLiquidBlockBehavior = new OnLiquidBlockBehavior();
