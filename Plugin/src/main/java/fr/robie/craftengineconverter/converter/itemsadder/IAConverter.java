@@ -914,8 +914,12 @@ public class IAConverter extends Converter {
             return null;
         }
 
+        // Vanilla items may be written bare (STICK) or namespaced (minecraft:stick); valueOf only knows the bare form.
+        String vanillaName = itemReference.regionMatches(true, 0, "minecraft:", 0, "minecraft:".length())
+                ? itemReference.substring("minecraft:".length())
+                : itemReference;
         try {
-            Material material = Material.valueOf(itemReference.toUpperCase(Locale.ROOT));
+            Material material = Material.valueOf(vanillaName.toUpperCase(Locale.ROOT));
             return "minecraft:" + material.name().toLowerCase(Locale.ROOT);
         } catch (IllegalArgumentException ignored) {
         }
