@@ -1485,6 +1485,44 @@ public class IAItemsConverter extends ItemConverter {
                 }
             }
             ConfigurationSection scaleSection = displayTransformationSection.getConfigurationSection("scale");
+            String legacyModel = displayTransformationSection.getString("adjust_legacy_model", "").toLowerCase(Locale.ROOT);
+            if (!legacyModel.isEmpty()) {
+                // ItemsAdder's migration turns old armor stand and item frame furniture into item displays and sets
+                // adjust_legacy_model, which replaces the transformation with a preset matching the old entity.
+                switch (legacyModel) {
+                    case "armor_stand" -> {
+                        displayType = ItemDisplayType.HEAD;
+                        displayTranslation.setValue(0, 0f);
+                        displayTranslation.setValue(1, 1.7f);
+                        displayTranslation.setValue(2, 0f);
+                        scale.setValue(0, 0.65f);
+                        scale.setValue(1, 0.65f);
+                        scale.setValue(2, 0.65f);
+                        rotation = null;
+                    }
+                    case "small_armor_stand" -> {
+                        displayType = ItemDisplayType.HEAD;
+                        displayTranslation.setValue(0, 0f);
+                        displayTranslation.setValue(1, 0.92f);
+                        displayTranslation.setValue(2, 0f);
+                        scale.setValue(0, 0.45f);
+                        scale.setValue(1, 0.45f);
+                        scale.setValue(2, 0.45f);
+                        rotation = null;
+                    }
+                    case "item_frame" -> {
+                        displayType = ItemDisplayType.FIXED;
+                        scale.setValue(0, 0.5f);
+                        scale.setValue(1, 0.5f);
+                        scale.setValue(2, 0.5f);
+                        // 270 degrees about X, as the frame's item lies flat.
+                        float half = (float) Math.sqrt(0.5);
+                        rotation = new float[]{half, 0f, 0f, -half};
+                    }
+                    default -> Logger.debug("[IAItemsConverter] Unknown adjust_legacy_model '" + legacyModel + "' for item " + this.itemId);
+                }
+                scaleSection = null;
+            }
             if (this.isNotNull(scaleSection)) {
                 double x = scaleSection.getDouble("x", 1.0);
                 double y = scaleSection.getDouble("y", 1.0);
