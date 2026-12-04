@@ -2256,18 +2256,26 @@ public class NexoItemConverter extends ItemConverter {
                                     )
                             );
                         }
-                        case FURNACE, DROPPER -> {
-                            String northBlock = directionalSection.getString("north_block", "");
-                            String eastBlock = directionalSection.getString("east_block", "");
-                            String southBlock = directionalSection.getString("south_block", "");
-                            String westBlock = directionalSection.getString("west_block", "");
+                        case FURNACE, DROPPER, BARREL -> {
+                            // FURNACE faces the four horizontal directions; DROPPER and BARREL add up and down.
+                            boolean sixFaces = directionBlock != NexoDirectionBlock.FURNACE;
+                            List<String> faces = sixFaces
+                                    ? List.of("north", "east", "south", "west", "up", "down")
+                                    : List.of("north", "east", "south", "west");
+                            if (faces.stream().allMatch(face -> this.nexoFaceModel(directionalSection, face) == null)) {
+                                // No face names its own block or model: Nexo rotates the block's model to each face.
+                                blockConfiguration.setStateBlock(sixFaces
+                                        ? new DirectionalBlockState(Plugins.NEXO, this.itemId, state, modelConfiguration)
+                                        : new HorizontalFacingBlockState(Plugins.NEXO, this.itemId, state, modelConfiguration));
+                                break;
+                            }
 
-                            ModelConfiguration northModel = this.resolveModelOrDefault(northBlock, modelConfiguration);
-                            ModelConfiguration eastModel = this.resolveModelOrDefault(eastBlock, modelConfiguration);
-                            ModelConfiguration southModel = this.resolveModelOrDefault(southBlock, modelConfiguration);
-                            ModelConfiguration westModel = this.resolveModelOrDefault(westBlock, modelConfiguration);
+                            ModelConfiguration northModel = this.nexoFaceModelOrDefault(directionalSection, "north", modelConfiguration);
+                            ModelConfiguration eastModel = this.nexoFaceModelOrDefault(directionalSection, "east", modelConfiguration);
+                            ModelConfiguration southModel = this.nexoFaceModelOrDefault(directionalSection, "south", modelConfiguration);
+                            ModelConfiguration westModel = this.nexoFaceModelOrDefault(directionalSection, "west", modelConfiguration);
 
-                            if (directionBlock == NexoDirectionBlock.FURNACE) {
+                            if (!sixFaces) {
                                 blockConfiguration.setStateBlock(new HorizontalFacingBlockState(
                                         Plugins.NEXO, this.itemId,
                                         state, northModel,
@@ -2276,24 +2284,8 @@ public class NexoItemConverter extends ItemConverter {
                                         state, westModel
                                 ));
                             } else {
-                                String upBlock = directionalSection.getString("up_block", "");
-                                String downBlock = directionalSection.getString("down_block", "");
-
-                                String upModelPath = directionalSection.getString("up_model");
-                                String downModelPath = directionalSection.getString("down_model");
-
-                                ModelConfiguration upModel, downModel;
-                                if (this.isValidString(upModelPath)) {
-                                    upModel = new SimpleModelConfiguration(this.namespaced(upModelPath));
-                                } else {
-                                    upModel = this.resolveModelOrDefault(upBlock, modelConfiguration);
-                                }
-
-                                if (this.isValidString(downModelPath)) {
-                                    downModel = new SimpleModelConfiguration(this.namespaced(downModelPath));
-                                } else {
-                                    downModel = this.resolveModelOrDefault(downBlock, modelConfiguration);
-                                }
+                                ModelConfiguration upModel = this.nexoFaceModelOrDefault(directionalSection, "up", modelConfiguration);
+                                ModelConfiguration downModel = this.nexoFaceModelOrDefault(directionalSection, "down", modelConfiguration);
 
                                 blockConfiguration.setStateBlock(new DirectionalBlockState(
                                         Plugins.NEXO, this.itemId,
@@ -2967,6 +2959,28 @@ public class NexoItemConverter extends ItemConverter {
             }
         }
         return itemLoots;
+    }
+
+    /**
+     * The model a Nexo directional block uses for one face: the block named by {@code <face>_block}, or else the
+     * model named by {@code <face>_model}. Null when the face names neither.
+     */
+    @Nullable
+    private ModelConfiguration nexoFaceModel(ConfigurationSection directionalSection, String face) {
+        String block = directionalSection.getString(face + "_block");
+        if (this.isValidString(block)) {
+            return this.resolveModelOrDefault(block, null);
+        }
+        String model = directionalSection.getString(face + "_model");
+        if (this.isValidString(model)) {
+            return new SimpleModelConfiguration(this.namespaced(model));
+        }
+        return null;
+    }
+
+    private ModelConfiguration nexoFaceModelOrDefault(ConfigurationSection directionalSection, String face, ModelConfiguration defaultModel) {
+        ModelConfiguration model = this.nexoFaceModel(directionalSection, face);
+        return model != null ? model : defaultModel;
     }
 
     private ModelConfiguration resolveModelOrDefault(String blockId, ModelConfiguration defaultModel) {
