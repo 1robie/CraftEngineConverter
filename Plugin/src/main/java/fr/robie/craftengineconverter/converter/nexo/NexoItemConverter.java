@@ -601,7 +601,7 @@ public class NexoItemConverter extends ItemConverter {
                     effects.add(new ConsumableConfiguration.ApplyEffectsConsumeEffect.ApplyEffect(
                             effectKey,
                             applyEffectsSection.getInt(effectKey + ".amplifier", 0),
-                            applyEffectsSection.getInt(effectKey + ".duration", 1),
+                            nexoEffectTicks(applyEffectsSection.get(effectKey + ".duration")),
                             applyEffectsSection.getBoolean(effectKey + ".ambient", false),
                             applyEffectsSection.getBoolean(effectKey + ".show_particles", false),
                             applyEffectsSection.getBoolean(effectKey + ".show_icon", false),
@@ -818,7 +818,7 @@ public class NexoItemConverter extends ItemConverter {
                 effects.add(new AbstractEffectsConfiguration.ApplyEffectsConsumeEffect.ApplyEffect(
                         key,
                         applyEffectsSection.getInt(key + ".amplifier", 0),
-                        applyEffectsSection.getInt(key + ".duration", 1),
+                        nexoEffectTicks(applyEffectsSection.get(key + ".duration")),
                         applyEffectsSection.getBoolean(key + ".ambient", false),
                         applyEffectsSection.getBoolean(key + ".show_particles", true),
                         applyEffectsSection.getBoolean(key + ".show_icon", true),
@@ -2797,6 +2797,11 @@ public class NexoItemConverter extends ItemConverter {
             case "WEST" -> Direction.WEST;
             default -> Direction.UP;
         };
+    }
+
+    /** An APPLY_EFFECTS duration: seconds (or with units) in Nexo, ticks in vanilla. Nexo reads a missing one as 0. */
+    private static int nexoEffectTicks(@Nullable Object raw) {
+        return (int) Math.round(nexoSeconds(raw, 0) * 20);
     }
 
     /**
