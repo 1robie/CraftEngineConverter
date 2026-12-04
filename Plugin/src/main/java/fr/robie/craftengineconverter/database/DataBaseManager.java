@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class DataBaseManager implements StorageManager {
     private final CraftEngineConverterPlugin plugin;
-    private boolean isEnabled = true;
+    private volatile boolean isEnabled = true;
     private RequestHelper requestHelper;
 
     private final Map<Class<?>, TypedCache<?>> caches = new ConcurrentHashMap<>();
@@ -140,8 +140,15 @@ public class DataBaseManager implements StorageManager {
             fr.robie.messageflow.logger.Logger.info("The database connection is valid ! (" + (type == StorageType.SQLITE ? "SQLITE" : databaseConnection.getDatabaseConfiguration().getHost()) + ")");
         }
 
-        MigrationManager.setDatabaseConfiguration(databaseConnection.getDatabaseConfiguration());
-        MigrationManager.execute(databaseConnection, logger);
+        try {
+            MigrationManager.setDatabaseConfiguration(databaseConnection.getDatabaseConfiguration());
+            MigrationManager.execute(databaseConnection, logger);
+        } catch (Exception e) {
+            // Without its tables, every write would fail and pile up in memory: run without history instead.
+            fr.robie.messageflow.logger.Logger.error("Could not create the database tables; conversion history is disabled.", e);
+            this.isEnabled = false;
+            return;
+        }
 
         for (TypedCache<?> cache : this.caches.values()) {
             cache.onOverflow(OVERFLOW_THRESHOLD, () -> this.drainSoon(cache));
