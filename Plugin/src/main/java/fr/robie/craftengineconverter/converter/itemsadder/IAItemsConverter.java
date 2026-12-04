@@ -27,6 +27,7 @@ import fr.robie.craftengineconverter.api.configuration.item.data.*;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.LootPool;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.LootTable;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.FurnitureItemEntry;
+import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.ItemEntry;
 import fr.robie.craftengineconverter.api.configuration.item.models.condition.ConditionModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.model.GenerationConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.model.SimpleModelConfiguration;
@@ -940,6 +941,19 @@ public class IAItemsConverter extends ItemConverter {
             this.configureBlockProperties(blockSection, blockSettings);
             this.configureBlockSounds(blockSection, blockSettings);
             this.configureLiquidPlacement(blockSection, blockConfiguration);
+        }
+        // An ItemsAdder block drops itself unless drop_when_mined is false (its default is the opposite of
+        // cancel_drop). CraftEngine drops nothing from a block without a loot table, so every converted block was
+        // lost when mined.
+        boolean dropWhenMined = blockSection == null
+                || blockSection.getBoolean("drop_when_mined", !blockSection.getBoolean("cancel_drop", false));
+        if (dropWhenMined) {
+            LootTable lootTable = new LootTable();
+            LootPool pool = new LootPool();
+            pool.addCondition(new SurvivesExplosionCondition());
+            pool.addEntry(new ItemEntry(this.itemId));
+            lootTable.addPool(pool);
+            blockConfiguration.setLootConfiguration(lootTable);
         }
         return blockConfiguration;
     }
