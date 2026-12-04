@@ -976,7 +976,7 @@ public class IAItemsConverter extends ItemConverter {
         }
         BlockConfiguration blockConfiguration = this.newConfiguredBlock();
         blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER,
-                this.getBlockState(this.getPlacedModelType(blockSection)), this.itemId, model));
+                this.getBlockState(this.getPlacedModelType(blockSection)), this.itemId, this.placedModel(blockSection, model)));
         this.craftEngineItemsConfiguration.addItemConfiguration(blockConfiguration);
     }
 
@@ -1002,7 +1002,7 @@ public class IAItemsConverter extends ItemConverter {
                 SimpleModelConfiguration model = new SimpleModelConfiguration(texturePath);
                 model.setGeneration(generation);
 
-                blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER, this.getBlockState(placedModelType), this.itemId, model));
+                blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER, this.getBlockState(placedModelType), this.itemId, this.placedModel(blockSection, model)));
                 this.craftEngineItemsConfiguration.addItemConfiguration(blockConfiguration);
             } else {
                 Logger.debug("[IAItemsConverter] Missing model path for block item " + this.itemId + ". Cannot convert item texture.");
@@ -1012,8 +1012,29 @@ public class IAItemsConverter extends ItemConverter {
 
         modelPath = this.namespaced(modelPath, this.namespace);
 
-        blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER, this.getBlockState(placedModelType), this.itemId, new SimpleModelConfiguration(modelPath)));
+        blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.ITEMS_ADDER, this.getBlockState(placedModelType), this.itemId, this.placedModel(blockSection, new SimpleModelConfiguration(modelPath))));
         this.craftEngineItemsConfiguration.addItemConfiguration(blockConfiguration);
+    }
+
+    /**
+     * The block's model, turned by {@code placed_model.rotx} and {@code roty} as ItemsAdder turns it in the
+     * blockstate. They were ignored, so a rotated model was placed facing its default way.
+     */
+    private ModelConfiguration placedModel(ConfigurationSection blockSection, ModelConfiguration model) {
+        int x = blockSection.getInt("placed_model.rotx", 0);
+        int y = blockSection.getInt("placed_model.roty", 0);
+        if (x == 0 && y == 0) {
+            return model;
+        }
+        return section -> {
+            model.serialize(section);
+            if (x != 0) {
+                section.set("x", x);
+            }
+            if (y != 0) {
+                section.set("y", y);
+            }
+        };
     }
 
     private IAPlacedModelTypes getPlacedModelType(ConfigurationSection blockSection) {
