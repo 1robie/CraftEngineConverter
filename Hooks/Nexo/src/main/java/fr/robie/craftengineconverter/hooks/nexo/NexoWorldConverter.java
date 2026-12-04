@@ -38,7 +38,7 @@ public class NexoWorldConverter implements WorldConverter {
                     }
                     Location location = entity.getLocation();
                     entity.remove();
-                    this.placementTracker.placeFurniture(newName, location.add(0, -0.5, 0));
+                    this.placementTracker.placeFurniture(newName, location.clone().add(0, -0.5, 0));
                     return true;
                 }
             }

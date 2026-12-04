@@ -37,7 +37,7 @@ public class NexoFurnitureConverter extends FurnitureConverter implements Listen
         Location location = baseEntity.getLocation();
         String entityNBT = baseEntity.getAsString();
         NexoFurniture.remove(baseEntity);
-        this.placeFurniture(newName, location.add(0, -0.5, 0), entityNBT);
+        this.placeFurniture(newName, location.clone().add(0, -0.5, 0), entityNBT);
         event.setCancelled(true);
         this.propagateFrom(location);
     }

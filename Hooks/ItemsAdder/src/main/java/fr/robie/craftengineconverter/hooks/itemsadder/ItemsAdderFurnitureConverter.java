@@ -40,7 +40,7 @@ public class ItemsAdderFurnitureConverter extends FurnitureConverter implements 
         Location location = bukkitEntity.getLocation();
         String entityNBT = bukkitEntity.getAsString();
         CustomFurniture.remove(bukkitEntity, false);
-        this.placeFurniture(newName, location.add(0, -0.5, 0), entityNBT);
+        this.placeFurniture(newName, location.clone().add(0, -0.5, 0), entityNBT);
         event.setCancelled(true);
         this.propagateFrom(location);
     }

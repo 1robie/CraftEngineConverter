@@ -39,7 +39,7 @@ public class ItemsAdderWorldConverter implements WorldConverter {
                     Location location = entity.getLocation();
                     entity.remove();
                     // CraftEngine furniture is placed half a block below the entity it stands in for, as everywhere else.
-                    this.placementTracker.placeFurniture(newName, location.add(0, -0.5, 0));
+                    this.placementTracker.placeFurniture(newName, location.clone().add(0, -0.5, 0));
                     return true;
                 }
             }
