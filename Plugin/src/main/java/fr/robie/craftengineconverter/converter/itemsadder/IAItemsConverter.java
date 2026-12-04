@@ -310,8 +310,30 @@ public class IAItemsConverter extends ItemConverter {
             value = slotSection.getDouble(attributeKey);
             operationName = "add";
         }
+        VanillaAttributeModifier.Operation operation = iaAttributeOperation(operationName);
+        if (operation == VanillaAttributeModifier.Operation.ADD_VALUE && isIaToolOrWeapon(this.craftEngineItemsConfiguration.getMaterial())) {
+            // On tools and weapons ItemsAdder's values are the totals the tooltip shows, so it takes off the player's
+            // base: 1 attack damage and 4 attack speed. Copied as they were, every weapon hit 1 harder and swung
+            // 4 faster than configured.
+            String key = attribute.getKey().getKey();
+            if (key.endsWith("attack_damage")) {
+                value -= 1.0;
+            } else if (key.endsWith("attack_speed")) {
+                value -= 4.0;
+            }
+        }
         return new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier(
-                attribute.name(), slot, null, value, iaAttributeOperation(operationName), null);
+                attribute.name(), slot, null, value, operation, null);
+    }
+
+    /** The materials ItemsAdder treats as tools or weapons: the five tool kinds of every tier, and the mace. */
+    static boolean isIaToolOrWeapon(@Nullable Material material) {
+        if (material == null) {
+            return false;
+        }
+        String name = material.name();
+        return name.equals("MACE") || name.endsWith("_SWORD") || name.endsWith("_PICKAXE") || name.endsWith("_AXE")
+                || name.endsWith("_SHOVEL") || name.endsWith("_HOE");
     }
 
     /**
