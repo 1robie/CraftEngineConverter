@@ -157,6 +157,9 @@ public class NexoConverter extends Converter {
         return this.executeTask(async, () -> this.convertEmojisSync(player));
     }
 
+    /** Nexo's height for a glyph that does not set one. */
+    private static final int DEFAULT_GLYPH_HEIGHT = 8;
+
     private void convertEmojisSync(Optional<Player> player) {
         File inputEmojisFolder = new File("plugins/" + this.converterName + "/glyphs");
         File outputEmojisFolder = new File(this.plugin.getDataFolder(), "converted/" + this.converterName + "/CraftEngine/resources/craftengineconverter/configuration/emojis");
@@ -1057,9 +1060,11 @@ public class NexoConverter extends Converter {
                 }
 
                 int ascent = imageSection.getInt("ascent", 0);
-                int height = imageSection.getInt("height", 0);
+                // A glyph that sets no height is 8 pixels tall in Nexo; height 0 is not a usable bitmap. With only an
+                // ascent set, keep the glyph at least that tall, as before.
+                int height = imageSection.getInt("height", ascent > 0 ? ascent : DEFAULT_GLYPH_HEIGHT);
 
-                bitmap.setAscent(ascent).setHeight(height < ascent && height == 0 ? ascent : height);
+                bitmap.setAscent(ascent).setHeight(height);
 
                 String font = imageSection.getString("font");
                 if (this.isValidString(font)) {
