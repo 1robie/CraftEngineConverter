@@ -420,7 +420,9 @@ public class NexoItemConverter extends ItemConverter {
 
     @Override
     public void convertHideTooltip() {
-        if (!this.nexoItemSection.getBoolean("Components.hide_tooltip", false)) {
+        // Nexo 1.30 reads tooltip_display.hide_tooltip; the top-level hide_tooltip is the older form.
+        if (!this.nexoItemSection.getBoolean("Components.tooltip_display.hide_tooltip",
+                this.nexoItemSection.getBoolean("Components.hide_tooltip", false))) {
             return;
         }
         this.craftEngineItemsConfiguration.addItemConfiguration(new HideTooltipDisplayConfiguration(true));
@@ -847,7 +849,18 @@ public class NexoItemConverter extends ItemConverter {
 
     @Override
     public void convertToolTipDisplay() {
-        List<String> tooltipDisplay = this.nexoItemSection.getStringList("Components.tooltip_display");
+        // Nexo 1.30 writes a section whose hidden_components is one component or a list; a bare list is the older form.
+        List<String> tooltipDisplay;
+        ConfigurationSection tooltipSection = this.nexoItemSection.getConfigurationSection("Components.tooltip_display");
+        if (tooltipSection != null) {
+            tooltipDisplay = new ArrayList<>(tooltipSection.getStringList("hidden_components"));
+            String single = tooltipSection.getString("hidden_components");
+            if (tooltipDisplay.isEmpty() && this.isValidString(single)) {
+                tooltipDisplay.add(single);
+            }
+        } else {
+            tooltipDisplay = this.nexoItemSection.getStringList("Components.tooltip_display");
+        }
         if (!tooltipDisplay.isEmpty()) {
             this.craftEngineItemsConfiguration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.components.TooltipDisplayConfiguration(tooltipDisplay));
         }
