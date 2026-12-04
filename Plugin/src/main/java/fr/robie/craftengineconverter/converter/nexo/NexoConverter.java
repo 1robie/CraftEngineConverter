@@ -381,6 +381,7 @@ public class NexoConverter extends Converter {
             String finalRecipeId = recipeType.name().toLowerCase(Locale.ROOT) + ":" + key;
             ConfigurationSection ceRecipeSection = recipesSection.createSection(finalRecipeId);
             AbstractRecipe recipe = null;
+            this.unresolvedIngredients.get().clear();
 
             switch (recipeType) {
                 case SHAPELESS -> {
@@ -538,6 +539,16 @@ public class NexoConverter extends Converter {
                 }
             }
 
+            List<String> unresolved = this.unresolvedIngredients.get();
+            if (recipe != null && !unresolved.isEmpty()) {
+                // Dropping the ingredient and keeping the recipe left its slot empty: a cheaper recipe than the one
+                // configured. Skip it instead, loudly, so it can be converted once those items are.
+                Logger.warn("Recipe " + finalRecipeId + " was skipped: no converted item for " + unresolved
+                        + ". Convert the items first, then the recipes.");
+                recipesSection.set(finalRecipeId, null);
+                recipe = null;
+            }
+
             if (recipe != null) {
                 RecipeResult result = this.convertResult(recipeSection, finalRecipeId);
                 if (result != null || recipeType == RecipeType.SMITHING_TRIM) {
@@ -608,12 +619,16 @@ public class NexoConverter extends Converter {
                 if (this.isValidString(newName)) {
                     return newName;
                 } else {
+                    this.unresolvedIngredients.get().add(nexoItem);
                     this.logDebug(Message.WARNING__CONVERTER__NEXO__RECIPE__NO_MAPPING_INPUT, Logger.LogType.WARNING, Placeholder.of("item", nexoItem, "recipe", finalRecipeId));
                 }
             }
         }
         return null;
     }
+
+    /** Nexo items the recipe being converted refers to but no converted item maps; per thread, reset per recipe. */
+    private final ThreadLocal<List<String>> unresolvedIngredients = ThreadLocal.withInitial(ArrayList::new);
 
     private String convertItemOrTag(ConfigurationSection section, String key, String recipeId) {
         String tag = section.getString(key + ".tag");
@@ -637,6 +652,7 @@ public class NexoConverter extends Converter {
             if (this.isValidString(newName)) {
                 return newName;
             } else {
+                this.unresolvedIngredients.get().add(nexoItem);
                 this.logDebug(Message.WARNING__CONVERTER__NEXO__RECIPE__NO_MAPPING_INGREDIENT, Logger.LogType.WARNING, Placeholder.of("item", nexoItem, "recipe", recipeId));
             }
         }
