@@ -106,8 +106,9 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
     }
 
     private void stream(String sql, RowReader reader) {
-        try (PreparedStatement statement = this.connections.get()
-                .prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
+        try (Connection connection = this.connections.get();
+             PreparedStatement statement = connection
+                     .prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
             statement.setBoolean(1, false);
             statement.setFetchSize(STREAM_FETCH_SIZE);
             try (ResultSet rows = statement.executeQuery()) {
@@ -123,7 +124,8 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
     private void page(String table, String columns, long afterId, int limit, RowReader reader) {
         String sql = "SELECT " + columns + " FROM " + table
                 + " WHERE reverted = ? AND id > ? ORDER BY id LIMIT " + Math.max(1, limit);
-        try (PreparedStatement statement = this.connections.get().prepareStatement(sql)) {
+        try (Connection connection = this.connections.get();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setBoolean(1, false);
             statement.setLong(2, afterId);
             try (ResultSet rows = statement.executeQuery()) {
@@ -146,7 +148,8 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
         sql.setLength(sql.length() - 1);
         sql.append(')');
 
-        try (PreparedStatement statement = this.connections.get().prepareStatement(sql.toString())) {
+        try (Connection connection = this.connections.get();
+             PreparedStatement statement = connection.prepareStatement(sql.toString())) {
             statement.setBoolean(1, true);
             int index = 2;
             for (Long id : ids) {
@@ -159,8 +162,9 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
     }
 
     private void markAllAsReverted(String table) {
-        try (PreparedStatement statement = this.connections.get()
-                .prepareStatement("UPDATE " + table + " SET reverted = ? WHERE reverted = ?")) {
+        try (Connection connection = this.connections.get();
+             PreparedStatement statement = connection
+                     .prepareStatement("UPDATE " + table + " SET reverted = ? WHERE reverted = ?")) {
             statement.setBoolean(1, true);
             statement.setBoolean(2, false);
             statement.executeUpdate();

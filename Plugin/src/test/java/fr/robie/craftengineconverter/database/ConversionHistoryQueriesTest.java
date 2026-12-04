@@ -32,12 +32,22 @@ class ConversionHistoryQueriesTest {
     private Path databaseFile;
     private Connection connection;
     private ConversionHistoryQueries queries;
+    /** Every connection the queries were handed; like Sarah's, each call opens a new one the caller must close. */
+    private final List<Connection> handedOut = new ArrayList<>();
 
     @BeforeEach
     void openDatabase() throws Exception {
         this.databaseFile = Files.createTempFile("conversion-history", ".db");
         this.connection = DriverManager.getConnection("jdbc:sqlite:" + this.databaseFile);
-        this.queries = new ConversionHistoryQueries(() -> this.connection);
+        this.queries = new ConversionHistoryQueries(() -> {
+            try {
+                Connection opened = DriverManager.getConnection("jdbc:sqlite:" + this.databaseFile);
+                this.handedOut.add(opened);
+                return opened;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
 
         try (Statement statement = this.connection.createStatement()) {
             statement.executeUpdate("""
@@ -59,6 +69,9 @@ class ConversionHistoryQueriesTest {
 
     @AfterEach
     void closeDatabase() throws Exception {
+        for (Connection opened : this.handedOut) {
+            assertTrue(opened.isClosed(), "a query left its connection open");
+        }
         this.connection.close();
         Files.deleteIfExists(this.databaseFile);
     }
