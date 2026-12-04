@@ -69,10 +69,13 @@ public class WorldConverterManager implements Listener {
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) {
         Chunk chunk = event.getChunk();
-        this.processChunk(chunk, null);
+        this.processChunk(chunk, null, NO_RUN);
     }
 
-    private void processChunk(@NotNull Chunk chunk, @Nullable BukkitProgressBar progressBar) {
+    /** Marks a chunk scanned outside any /cec worldconverter run (a chunk load), which no --force can replace. */
+    private static final int NO_RUN = -1;
+
+    private void processChunk(@NotNull Chunk chunk, @Nullable BukkitProgressBar progressBar, int run) {
         int x = chunk.getX();
         int z = chunk.getZ();
         World world = chunk.getWorld();
@@ -180,6 +183,11 @@ public class WorldConverterManager implements Listener {
             // Every block of the batch is in this chunk, so the chunk's own region thread places them all. The
             // global scheduler cannot: on Folia, touching a block from there throws.
             CompletableFuture<Void> batchFuture = this.foliaCompatibilityManager.runAtLocationLaterComplatable(batch.getFirst().location(), () -> {
+                // A batch the replaced run already queued: the new run rescans this chunk and places these itself,
+                // so placing them too would record every block twice.
+                if (run != NO_RUN && run != this.currentRun.get()) {
+                    return;
+                }
                 for (BlockConversion conversion : batch) {
                     try {
                         this.placementTracker.placeBlock(conversion.ceEquivalent(), conversion.location());
@@ -261,7 +269,7 @@ public class WorldConverterManager implements Listener {
                         }
                         return;
                     }
-                    this.processChunk(position.world().getChunkAt(position.x(), position.z()), progressBar);
+                    this.processChunk(position.world().getChunkAt(position.x(), position.z()), progressBar, run);
                 } catch (Exception e) {
                     // processChunk only counts the chunk once it is done with it; count a failed one too, or the
                     // progress never reaches its total.
