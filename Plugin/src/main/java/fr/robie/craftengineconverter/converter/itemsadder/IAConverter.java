@@ -683,6 +683,11 @@ public class IAConverter extends Converter {
                 progressBar.increment();
                 continue;
             }
+            if (!section.getBoolean("enabled", true)) {
+                // ItemsAdder ignores disabled sounds; converting one registered it in CraftEngine.
+                progressBar.increment();
+                continue;
+            }
             String finalSoundId = namespace + ":" + soundId;
             try {
                 SoundConfiguration soundConfig = new SoundConfiguration();
