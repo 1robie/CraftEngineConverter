@@ -414,7 +414,8 @@ public class IAItemsConverter extends ItemConverter {
     public void convertMaxDamage() {
         ConfigurationSection durability = this.iaItemSection.getConfigurationSection("durability");
         if (this.isNotNull(durability)) {
-            int maxDamage = durability.getInt("max_durability", -1);
+            // max_durability is the documented key; some of ItemsAdder's own examples use max_custom_durability.
+            int maxDamage = durability.getInt("max_durability", durability.getInt("max_custom_durability", -1));
             if (maxDamage > 0) {
                 this.craftEngineItemsConfiguration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.data.MaxDamageConfiguration(maxDamage));
             }
