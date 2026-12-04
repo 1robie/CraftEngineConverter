@@ -856,13 +856,15 @@ public class NexoConverter extends Converter {
                     JukeboxSongConfiguration jukeboxConfig = new JukeboxSongConfiguration()
                             .setSound(id);
 
-                    String durationStr = jukeboxPlayable.getString("duration");
-                    if (durationStr != null && durationStr.endsWith("s")) {
-                        try {
-                            double length = Double.parseDouble(durationStr.substring(0, durationStr.length() - 1));
+                    // A Nexo duration: a plain number of seconds or a string with units (180, "3m", "2m30s").
+                    // length_in_seconds is the older key Nexo migrates to it.
+                    Object rawDuration = jukeboxPlayable.get("duration", jukeboxPlayable.get("length_in_seconds"));
+                    if (rawDuration != null) {
+                        double length = fr.robie.craftengineconverter.converter.nexo.NexoItemConverter.nexoSeconds(rawDuration, -1);
+                        if (length > 0) {
                             jukeboxConfig.setLength(length);
-                        } catch (NumberFormatException e) {
-                            this.logDebug(Message.ERROR__CONVERTER__NEXO__SOUND__INVALID_DURATION_FORMAT, Logger.LogType.INFO, Placeholder.of("duration", durationStr, "sound", id));
+                        } else {
+                            this.logDebug(Message.ERROR__CONVERTER__NEXO__SOUND__INVALID_DURATION_FORMAT, Logger.LogType.INFO, Placeholder.of("duration", String.valueOf(rawDuration), "sound", id));
                         }
                     }
                     String description = jukeboxPlayable.getString("description");
