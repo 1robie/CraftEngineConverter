@@ -41,7 +41,18 @@ public abstract class Converter extends ObjectUtils {
     protected final Plugins pluginType;
     protected final String converterName;
     protected final ConverterSettings settings;
+    /**
+     * Texture moves the item conversion asks the pack conversion to make (armour layers, elytra). Filled by the item
+     * run and kept until the next one, so packs converted on their own afterwards still apply them.
+     */
     protected final Map<String, List<PackMapping>> packMappings = new HashMap<>();
+    /**
+     * One conversion per converter at a time. The pack mappings, the name mapper, the block-state limits and the
+     * settings backup are all shared across a converter's runs, so two at once corrupted each other: a pack run
+     * cleared the mappings an item run was filling, an item run emptied the name map a recipe run was reading, and
+     * whichever finished first restored the other's dry-run and thread settings.
+     */
+    private final java.util.concurrent.atomic.AtomicBoolean converting = new java.util.concurrent.atomic.AtomicBoolean();
     protected final UnsupportedFeatures unsupportedFeatures = new UnsupportedFeatures();
     private volatile Material defaultMaterial;
 
@@ -52,7 +63,17 @@ public abstract class Converter extends ObjectUtils {
         this.settings = new BasicConverterSettings();
     }
 
+    public boolean isConverting() {
+        return this.converting.get();
+    }
+
     public CompletableFuture<Void> convert(@NotNull ConverterOption converterOption, @NotNull Optional<Player> optionalPlayer, boolean dryRun, int threadCount) {
+        if (!this.converting.compareAndSet(false, true)) {
+            String message = "A " + this.converterName + " conversion is already running; wait for it to finish.";
+            Logger.warn(message);
+            optionalPlayer.ifPresent(player -> player.sendMessage(message));
+            return CompletableFuture.failedFuture(new IllegalStateException(message));
+        }
         // Re-read on every run: the setting, or CraftEngine's own config, may have changed since the last one.
         this.defaultMaterial = null;
         this.settings.createBackup();
@@ -70,7 +91,10 @@ public abstract class Converter extends ObjectUtils {
             case RECIPES -> this.convertRecipes(true, optionalPlayer);
             case PACKS -> this.convertPack(true, optionalPlayer);
         };
-        return conversionTask.whenComplete((ignored, throwable) -> this.settings.restoreBackup());
+        return conversionTask.whenComplete((ignored, throwable) -> {
+            this.settings.restoreBackup();
+            this.converting.set(false);
+        });
     }
 
     /**

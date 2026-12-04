@@ -96,6 +96,8 @@ public class IAConverter extends Converter {
 
         PluginNameMapper.getInstance().clearMappingsForPlugin(this.pluginType);
         BlockStatesMapper.getInstance().clearMappingsForPlugin(this.pluginType);
+        // Rebuilt by this run; left from the previous one, mappings for removed items would still move textures.
+        this.packMappings.clear();
         this.unsupportedFeatures.clear();
 
         try {
@@ -1120,7 +1122,6 @@ public class IAConverter extends Converter {
                 }
 
             } finally {
-                this.packMappings.clear();
                 progressBar.stop();
                 if (executor != null && !executor.isShutdown()) {
                     executor.shutdown();
