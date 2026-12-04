@@ -546,7 +546,10 @@ public class NexoItemConverter extends ItemConverter {
 
     @Override
     public void convertJukeboxPlayable() {
-        String song = this.nexoItemSection.getString("Components.jukebox_playable.song_key");
+        // Nexo 1.30 writes the song directly (jukebox_playable: my:song) and migrates the older song_key form to it.
+        String song = this.nexoItemSection.isConfigurationSection("Components.jukebox_playable")
+                ? this.nexoItemSection.getString("Components.jukebox_playable.song_key")
+                : this.nexoItemSection.getString("Components.jukebox_playable");
         if (this.isValidString(song)) {
             this.craftEngineItemsConfiguration.addItemConfiguration(new fr.robie.craftengineconverter.api.configuration.item.components.JukeboxPlayableConfiguration(song));
         }
