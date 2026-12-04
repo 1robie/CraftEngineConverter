@@ -261,4 +261,26 @@ class TemplateEngineTest {
         assertEquals("default", asMap(asMap(out).get("nested")).get("ns"));
         assertTrue(engine.isEmpty());
     }
+
+    @Test
+    void rejectsATemplateThatReachesItselfInsteadOfOverflowingTheStack() {
+        TemplateEngine engine = new TemplateEngine();
+        engine.register("a", map("template", "b"));
+        engine.register("b", map("template", "a"));
+
+        TemplateException error = assertThrows(TemplateException.class,
+                () -> engine.resolve("ns:id", map("template", "a")));
+        assertTrue(error.getMessage().contains("a -> b -> a"), error.getMessage());
+    }
+
+    @Test
+    void stillAllowsTheSameTemplateTwiceSideBySide() {
+        TemplateEngine engine = new TemplateEngine();
+        engine.register("leaf", map("v", "x"));
+        engine.register("pair", map("one", map("template", "leaf"), "two", map("template", "leaf")));
+
+        Map<String, Object> out = asMap(engine.resolve("ns:id", map("template", "pair")));
+        assertEquals("x", asMap(out.get("one")).get("v"));
+        assertEquals("x", asMap(out.get("two")).get("v"));
+    }
 }

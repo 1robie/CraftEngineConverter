@@ -51,6 +51,12 @@ public final class TemplateEngine {
     private static final Set<String> RESERVED = Set.of(TEMPLATE, TEMPLATES, ARGUMENTS, OVERRIDES, MERGES);
 
     private final Map<String, Object> templates = new LinkedHashMap<>();
+    /**
+     * Templates being expanded on this thread, outermost first. A template that reaches itself again, directly or
+     * through others, would otherwise recurse until StackOverflowError - an Error, which the converters'
+     * catch (Exception) does not stop.
+     */
+    private final ThreadLocal<java.util.ArrayDeque<String>> expanding = ThreadLocal.withInitial(java.util.ArrayDeque::new);
 
     /**
      * Registers a template body. Templates are collected from every config file before any item is
@@ -175,7 +181,19 @@ public final class TemplateEngine {
             if (!this.templates.containsKey(id)) {
                 throw new TemplateException("Unknown template '" + id + "' referenced at " + childNode);
             }
-            Object resolved = this.process(childNode, this.templates.get(id), arguments);
+            java.util.ArrayDeque<String> stack = this.expanding.get();
+            if (stack.contains(id)) {
+                List<String> chain = new ArrayList<>(stack);
+                chain.add(id);
+                throw new TemplateException("Template '" + id + "' refers to itself: " + String.join(" -> ", chain));
+            }
+            stack.addLast(id);
+            Object resolved;
+            try {
+                resolved = this.process(childNode, this.templates.get(id), arguments);
+            } finally {
+                stack.removeLast();
+            }
             if (resolved != null) resolvedTemplates.add(resolved);
         }
 
