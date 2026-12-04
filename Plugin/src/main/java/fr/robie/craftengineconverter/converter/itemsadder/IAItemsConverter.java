@@ -1038,6 +1038,10 @@ public class IAItemsConverter extends ItemConverter {
 
         double blastResistance = iaBlockSection.getDouble("blast_resistance", -1d);
         blockSettings.setResistance((float) (blastResistance == -1d ? hardness * 3 : blastResistance));
+        if (iaBlockSection.getBoolean("no_explosion", false)) {
+            // Explosions cannot break it in ItemsAdder: bedrock's resistance does the same in CraftEngine.
+            blockSettings.setResistance(3_600_000f);
+        }
 
         // TODO: implement break tools blacklist/whitelist conversion
         List<String> breakToolsBlackList = iaBlockSection.getStringList("break_tools_blacklist");
