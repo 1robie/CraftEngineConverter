@@ -172,7 +172,9 @@ public class WorldConverterManager implements Listener {
             final List<BlockConversion> batch = new ArrayList<>(conversions.subList(i, end));
             final long tickDelay = i / BATCH_SIZE;
 
-            CompletableFuture<Void> batchFuture = this.foliaCompatibilityManager.runLaterComplatable(() -> {
+            // Every block of the batch is in this chunk, so the chunk's own region thread places them all. The
+            // global scheduler cannot: on Folia, touching a block from there throws.
+            CompletableFuture<Void> batchFuture = this.foliaCompatibilityManager.runAtLocationLaterComplatable(batch.getFirst().location(), () -> {
                 for (BlockConversion conversion : batch) {
                     try {
                         this.placementTracker.placeBlock(conversion.ceEquivalent(), conversion.location());
@@ -181,9 +183,9 @@ public class WorldConverterManager implements Listener {
                             Location loc = conversion.location();
                             BlockHistory history = new BlockHistory(
                                     null,
-                                    loc.getWorld().getName(),
-                                    loc.getChunk().getX(),
-                                    loc.getChunk().getZ(),
+                                    worldName,
+                                    x,
+                                    z,
                                     loc.getBlockX(),
                                     loc.getBlockY(),
                                     loc.getBlockZ(),
@@ -196,7 +198,7 @@ public class WorldConverterManager implements Listener {
                         Logger.error("error placing converted block at " + conversion.location(), e);
                     }
                 }
-            }, tickDelay);
+            }, Math.max(1L, tickDelay));
             batchFutures.add(batchFuture);
         }
 
@@ -221,24 +223,44 @@ public class WorldConverterManager implements Listener {
      * @return CompletableFuture that completes when all chunks are scheduled for processing
      */
     public CompletableFuture<Void> executeChunckWithThrottling(int chunksPerTick, BukkitProgressBar progressBar) {
-        List<World> worlds = Bukkit.getServer().getWorlds();
-        List<Chunk> allChunks = new ArrayList<>();
+        record ChunkPosition(World world, int x, int z) {
+        }
 
-        for (var world : worlds) {
-            allChunks.addAll(List.of(world.getLoadedChunks()));
+        // Positions rather than Chunk objects: a chunk can unload in the ticks before its turn, and is looked up
+        // again on its own region thread when that turn comes.
+        List<ChunkPosition> allChunks = new ArrayList<>();
+        for (World world : Bukkit.getServer().getWorlds()) {
+            for (Chunk chunk : world.getLoadedChunks()) {
+                allChunks.add(new ChunkPosition(world, chunk.getX(), chunk.getZ()));
+            }
         }
 
         List<CompletableFuture<Void>> schedulingFutures = new ArrayList<>();
 
-        for (int i = 0; i < allChunks.size(); i += chunksPerTick) {
-            final int batchEnd = Math.min(i + chunksPerTick, allChunks.size());
-            final List<Chunk> batch = allChunks.subList(i, batchEnd);
+        for (int i = 0; i < allChunks.size(); i++) {
+            ChunkPosition position = allChunks.get(i);
+            long tickDelay = 1L + (i / Math.max(1, chunksPerTick));
+            Location anchor = new Location(position.world(), (position.x() << 4) + 8, 0, (position.z() << 4) + 8);
 
-            long tickDelay = (i / chunksPerTick);
-
-            CompletableFuture<Void> scheduledTask = this.foliaCompatibilityManager.runLaterComplatable(() -> {
-                for (Chunk chunk : batch) {
-                    this.processChunk(chunk, progressBar);
+            // Each chunk is scanned on the thread that owns it. On Folia, reading a chunk's entities or blocks from
+            // the global scheduler throws.
+            CompletableFuture<Void> scheduledTask = this.foliaCompatibilityManager.runAtLocationLaterComplatable(anchor, () -> {
+                try {
+                    if (!position.world().isChunkLoaded(position.x(), position.z())) {
+                        if (progressBar != null) {
+                            progressBar.increment();
+                        }
+                        return;
+                    }
+                    this.processChunk(position.world().getChunkAt(position.x(), position.z()), progressBar);
+                } catch (Exception e) {
+                    // processChunk only counts the chunk once it is done with it; count a failed one too, or the
+                    // progress never reaches its total.
+                    if (progressBar != null) {
+                        progressBar.increment();
+                    }
+                    Logger.error("Failed to scan chunk " + position.x() + "," + position.z()
+                            + " in " + position.world().getName(), e);
                 }
             }, tickDelay);
 
