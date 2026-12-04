@@ -322,8 +322,9 @@ public class IAItemsConverter extends ItemConverter {
                 value -= 4.0;
             }
         }
+        // The registry key (minecraft:armor), not the deprecated enum-style name, which differs between versions.
         return new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier(
-                attribute.name(), slot, null, value, operation, null);
+                attribute.getKey().asString(), slot, null, value, operation, null);
     }
 
     /** The materials ItemsAdder treats as tools or weapons: the five tool kinds of every tier, and the mace. */
@@ -598,13 +599,19 @@ public class IAItemsConverter extends ItemConverter {
             return;
         }
 
-        if (!slotAttributeModifiers.contains("armor")) {
-            // Writing armor: 0 for a section that does not set it would strip the item's vanilla armour.
-            return;
+        // Every key is an attribute, read like attribute_modifiers.<slot>: ItemsAdder's migration moves the whole
+        // attribute_modifiers.<slot> section here, toughness and knockback resistance included. Only keys present
+        // are written: armor: 0 for a section that does not set it would strip the item's vanilla armour.
+        List<fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier> modifiers = new ArrayList<>();
+        for (String attributeKey : slotAttributeModifiers.getKeys(false)) {
+            fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier modifier = this.iaAttributeModifier(slotAttributeModifiers, attributeKey, attributeSlot);
+            if (modifier != null) {
+                modifiers.add(modifier);
+            }
         }
-        double armor = slotAttributeModifiers.getDouble("armor", 0.0);
-        fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier modifier = new fr.robie.craftengineconverter.api.configuration.item.data.AttributeModifier("minecraft:armor", attributeSlot, null, armor, net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Operation.ADD_VALUE, null);
-        this.craftEngineItemsConfiguration.addItemConfiguration(new AttributeModifiersConfiguration(List.of(modifier)));
+        if (!modifiers.isEmpty()) {
+            this.craftEngineItemsConfiguration.addItemConfiguration(new AttributeModifiersConfiguration(modifiers));
+        }
     }
 
     private net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot toAttributeSlot(EquipmentSlot equipmentSlot) {
