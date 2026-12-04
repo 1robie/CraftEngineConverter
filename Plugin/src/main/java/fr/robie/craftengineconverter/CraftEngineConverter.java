@@ -212,7 +212,10 @@ public final class CraftEngineConverter extends CraftEngineConverterPlugin {
         long startTime = System.currentTimeMillis();
         Logger.info(Message.MESSAGE__PLUGIN__SHUTDOWN__START);
 
-        this.foliaCompatibilityManager.cancelAllTasks();
+        // Every field below may be unset if onEnable stopped early; a NullPointerException here would hide why.
+        if (this.foliaCompatibilityManager != null) {
+            this.foliaCompatibilityManager.cancelAllTasks();
+        }
 
         if (this.packetLoader != null) {
             this.packetLoader.onDisable();
@@ -220,13 +223,17 @@ public final class CraftEngineConverter extends CraftEngineConverterPlugin {
 
         CraftEngineImageUtils.clearCache();
         FileCacheManager.invalidateAllCaches();
-        this.worldConverterManager.cancelAllConversions();
+        if (this.worldConverterManager != null) {
+            this.worldConverterManager.cancelAllConversions();
+        }
 
         if (this.storageManager != null) {
             this.storageManager.close();
         }
 
-        this.metrics.shutdown();
+        if (this.metrics != null) {
+            this.metrics.shutdown();
+        }
 
         if (this.placementTracker != null) {
             Logger.info("Conversion stats :");
