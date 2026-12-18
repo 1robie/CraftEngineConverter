@@ -18,14 +18,13 @@ import fr.robie.paperdispatch.command.SubCommand;
 import fr.robie.paperdispatch.flag.Flags;
 import io.papermc.paper.command.brigadier.Commands;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class CraftEngineConverterCommandConvert extends SubCommand<CraftEngineConverter> {
-    private final List<CompletableFuture<Void>> conversionTasks = new ArrayList<>();
     private final MessageFormatter<CraftEngineConverterPlugin, ?> messageFormatter;
 
     public CraftEngineConverterCommandConvert(CraftEngineConverter plugin) {
@@ -44,29 +43,9 @@ public class CraftEngineConverterCommandConvert extends SubCommand<CraftEngineCo
         this.addFlag(Flags.intFlag("threads").defaultTo(1));
     }
 
-    private void disableAllConversions() {
-        if (!this.conversionTasks.isEmpty()) {
-            for (CompletableFuture<Void> task : new ArrayList<>(this.conversionTasks)) {
-                task.cancel(true);
-            }
-            this.conversionTasks.clear();
-        }
-    }
-
     @Override
     protected @NotNull CommandResultType perform(@NotNull CommandDispatch<CraftEngineConverter> commandDispatch) {
         CommandSender sender = commandDispatch.getSender();
-        boolean forceConversion = commandDispatch.hasFlag("force");
-        if (!this.conversionTasks.isEmpty() && !forceConversion) {
-            this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__ALREADY_RUNNING, sender);
-            return CommandResultType.SUCCESS;
-        }
-
-        if (forceConversion) {
-            this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__FORCE_STOPPING, sender);
-            this.disableAllConversions();
-        }
-
         ConverterOption converterOption = commandDispatch.getArgument("type", ConverterOption.class, ConverterOption.ALL);
         int threads = commandDispatch.getFlagValue("threads", Integer.class);
         if (threads < 1) {
@@ -76,51 +55,50 @@ public class CraftEngineConverterCommandConvert extends SubCommand<CraftEngineCo
             threads = availableProcessors;
             this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__THREADS__ERROR_TOO_MANY, sender, Placeholder.of("max", String.valueOf(availableProcessors)));
         }
-        this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__THREADS__INFO, sender, Placeholder.of("threads", String.valueOf(threads)));
         Optional<String> optionalPlugin = commandDispatch.getOptionalArgument("plugin", String.class);
-        // Checked before anything shared is reset. The block-state limits are reset for every plugin at once, so
-        // any conversion still running - whichever plugin it is for - would lose its limits mid-run.
-        boolean busy = this.plugin.getConverters().stream().anyMatch(Converter::isConverting);
-        if (busy) {
-            sender.sendMessage("A conversion is already running; wait for it to finish.");
+        Optional<Player> player = Optional.ofNullable(commandDispatch.getPlayer());
+        boolean dryRun = commandDispatch.hasFlag("dryrun");
+        int finalThreads = threads;
+
+        // The converters own their busy state. The block-state limits are reset for every plugin at once, so any
+        // conversion still running - whichever plugin it is for - must end before a new one starts.
+        List<Converter> running = this.plugin.getConverters().stream().filter(Converter::isConverting).toList();
+        if (running.isEmpty()) {
+            this.start(sender, player, optionalPlugin, converterOption, dryRun, finalThreads);
             return CommandResultType.SUCCESS;
         }
+        if (!commandDispatch.hasFlag("force")) {
+            this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__ALREADY_RUNNING, sender);
+            return CommandResultType.SUCCESS;
+        }
+        this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__FORCE_STOPPING, sender);
+        CompletableFuture.allOf(running.stream().map(Converter::requestStop).toArray(CompletableFuture[]::new))
+                .thenRun(() -> this.start(sender, player, optionalPlugin, converterOption, dryRun, finalThreads));
+        return CommandResultType.SUCCESS;
+    }
+
+    private void start(CommandSender sender, Optional<Player> player, Optional<String> optionalPlugin,
+                       ConverterOption converterOption, boolean dryRun, int threads) {
+        this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__THREADS__INFO, sender, Placeholder.of("threads", String.valueOf(threads)));
         CraftEngineBlockState.resetAllLimits();
+        long startTime = System.currentTimeMillis();
         if (optionalPlugin.isPresent()) {
             String targetPlugin = optionalPlugin.get();
             Optional<Converter> optionalConverter = this.plugin.getConverter(targetPlugin);
-            if (optionalConverter.isPresent()) {
-                long startTime = System.currentTimeMillis();
-                this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__START__SINGLE, sender, Placeholder.of("plugin", targetPlugin));
-                Converter converter = optionalConverter.get();
-                CompletableFuture<Void> voidCompletableFuture = converter.convert(converterOption, Optional.ofNullable(commandDispatch.getPlayer()), commandDispatch.hasFlag("dryrun"), threads);
-                voidCompletableFuture.thenRun(() -> {
-                    long endTime = System.currentTimeMillis();
-                    this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__COMPLETE__SINGLE, sender, Placeholder.of("plugin", targetPlugin, "time", TimerBuilder.formatTimeAuto(endTime - startTime)));
-                    this.conversionTasks.remove(voidCompletableFuture);
-                });
-                this.conversionTasks.add(voidCompletableFuture);
-            } else {
+            if (optionalConverter.isEmpty()) {
                 this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__NOT_SUPPORTED, sender, Placeholder.of("plugin", targetPlugin));
+                return;
             }
-        } else {
-            long startTime = System.currentTimeMillis();
-            this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__START__ALL,sender);
-            Collection<Converter> converters = this.plugin.getConverters();
-            AtomicInteger counter = new AtomicInteger(converters.size());
-            for (Converter converter : converters) {
-                CompletableFuture<Void> voidCompletableFuture = converter.convert(converterOption, Optional.ofNullable(commandDispatch.getPlayer()), commandDispatch.hasFlag("dryrun"), threads);
-                voidCompletableFuture.thenRun(() -> {
-                    int remaining = counter.decrementAndGet();
-                    if (remaining == 0) {
-                        long endTime = System.currentTimeMillis();
-                        this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__COMPLETE__ALL, sender, Placeholder.of("time", TimerBuilder.formatTimeAuto(endTime - startTime)));
-                    }
-                    this.conversionTasks.remove(voidCompletableFuture);
-                });
-                this.conversionTasks.add(voidCompletableFuture);
-            }
+            this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__START__SINGLE, sender, Placeholder.of("plugin", targetPlugin));
+            optionalConverter.get().convert(converterOption, player, dryRun, threads).thenRun(() ->
+                    this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__COMPLETE__SINGLE, sender, Placeholder.of("plugin", targetPlugin, "time", TimerBuilder.formatTimeAuto(System.currentTimeMillis() - startTime))));
+            return;
         }
-        return CommandResultType.SUCCESS;
+        this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__START__ALL, sender);
+        Collection<Converter> converters = this.plugin.getConverters();
+        CompletableFuture.allOf(converters.stream()
+                        .map(converter -> converter.convert(converterOption, player, dryRun, threads))
+                        .toArray(CompletableFuture[]::new))
+                .thenRun(() -> this.messageFormatter.sendMessage(Message.COMMAND__CONVERTER__COMPLETE__ALL, sender, Placeholder.of("time", TimerBuilder.formatTimeAuto(System.currentTimeMillis() - startTime))));
     }
 }

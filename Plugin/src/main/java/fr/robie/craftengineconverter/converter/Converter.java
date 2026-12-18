@@ -64,8 +64,27 @@ public abstract class Converter extends ObjectUtils {
         this.settings = new BasicConverterSettings();
     }
 
+    /** The run in progress, or a completed future when idle. */
+    private volatile CompletableFuture<Void> currentRun = CompletableFuture.completedFuture(null);
+    private volatile boolean stopRequested;
+
     public boolean isConverting() {
         return this.converting.get();
+    }
+
+    /**
+     * Asks the running conversion to stop. It stops between stages: the stage in progress still finishes, so its
+     * output is never left half written.
+     *
+     * @return completes once the conversion has stopped, whether it ended normally or not
+     */
+    public CompletableFuture<Void> requestStop() {
+        this.stopRequested = true;
+        return this.currentRun.handle((ignored, throwable) -> null);
+    }
+
+    protected boolean isStopRequested() {
+        return this.stopRequested;
     }
 
     public CompletableFuture<Void> convert(@NotNull ConverterOption converterOption, @NotNull Optional<Player> optionalPlayer, boolean dryRun, int threadCount) {
@@ -79,6 +98,7 @@ public abstract class Converter extends ObjectUtils {
         try {
             // Re-read on every run: the setting, or CraftEngine's own config, may have changed since the last one.
             this.defaultMaterial = null;
+            this.stopRequested = false;
             this.settings.createBackup();
             this.settings.setDryRunEnabled(dryRun);
             if (threadCount > 1) {
@@ -93,13 +113,15 @@ public abstract class Converter extends ObjectUtils {
             Logger.error("The " + this.converterName + " conversion failed to start", e);
             return CompletableFuture.failedFuture(e);
         }
-        return conversionTask.whenComplete((ignored, throwable) -> {
+        CompletableFuture<Void> run = conversionTask.whenComplete((ignored, throwable) -> {
             this.settings.restoreBackup();
             this.converting.set(false);
             if (throwable != null) {
                 Logger.error("The " + this.converterName + " conversion stopped on an error", throwable);
             }
         });
+        this.currentRun = run;
+        return run;
     }
 
     private CompletableFuture<Void> startConversion(@NotNull ConverterOption converterOption, @NotNull Optional<Player> optionalPlayer) {
@@ -130,13 +152,21 @@ public abstract class Converter extends ObjectUtils {
 
     public CompletableFuture<Void> convertAll(Optional<Player> player) {
         return this.plugin.getFoliaCompatibilityManager().runAsyncComplatable(() -> {
-            this.convertItems(false, player);
-            this.convertEmojis(false, player);
-            this.convertImages(false, player);
-            this.convertLanguages(false, player);
-            this.convertSounds(false, player);
-            this.convertRecipes(false, player);
-            this.convertPack(false, player);
+            List<Runnable> stages = List.of(
+                    () -> this.convertItems(false, player),
+                    () -> this.convertEmojis(false, player),
+                    () -> this.convertImages(false, player),
+                    () -> this.convertLanguages(false, player),
+                    () -> this.convertSounds(false, player),
+                    () -> this.convertRecipes(false, player),
+                    () -> this.convertPack(false, player));
+            for (Runnable stage : stages) {
+                if (this.stopRequested) {
+                    Logger.info("The " + this.converterName + " conversion was stopped before it finished.");
+                    return;
+                }
+                stage.run();
+            }
         });
     }
 
