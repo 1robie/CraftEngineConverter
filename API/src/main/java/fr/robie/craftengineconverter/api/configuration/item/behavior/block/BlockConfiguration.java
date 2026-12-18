@@ -37,6 +37,10 @@ public class BlockConfiguration implements ItemConfigurationSerializable {
         this.stateBlock = stateBlock;
     }
 
+    public boolean hasStateBlock() {
+        return this.stateBlock != null;
+    }
+
     public void setLootConfiguration(@Nullable LootConfiguration lootConfiguration) {
         this.lootConfiguration = lootConfiguration;
     }

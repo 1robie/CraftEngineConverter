@@ -2325,7 +2325,9 @@ public class NexoItemConverter extends ItemConverter {
             } catch (Exception e) {
                 Logger.info("Ignoring directional configuration for custom block " + this.itemId + " due to unknown type " + directionalSection.getString("type"));
             }
-        } else {
+        }
+        // A directional child (parent_block) or an unknown directional type still places as its own model.
+        if (!blockConfiguration.hasStateBlock()) {
             blockConfiguration.setStateBlock(new SingleStateBlock(Plugins.NEXO, state, this.itemId, modelConfiguration));
         }
         ConfigurationSection sounds = nexoCustomBlockSection.getConfigurationSection("block_sounds");
