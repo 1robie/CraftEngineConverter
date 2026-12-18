@@ -206,12 +206,37 @@ public class NexoConverter extends Converter {
     }
 
     private void processEmojisConfigs(Queue<ConfigFile> toConvert, File outputBaseDir, BukkitProgressBar progress) {
+        // A reference glyph names its grid in another glyph, possibly in another file.
+        Map<String, ConfigurationSection> glyphsById = new HashMap<>();
         for (ConfigFile configFile : toConvert) {
-            this.convertEmojiFile(configFile, outputBaseDir, progress);
+            for (String key : configFile.config().getKeys(false)) {
+                ConfigurationSection glyph = configFile.config().getConfigurationSection(key);
+                if (glyph != null) glyphsById.putIfAbsent(key, glyph);
+            }
+        }
+        for (ConfigFile configFile : toConvert) {
+            this.convertEmojiFile(configFile, outputBaseDir, progress, glyphsById);
         }
     }
 
-    private void convertEmojiFile(ConfigFile configFile, File outputBaseDir, BukkitProgressBar progress) {
+    /**
+     * The 0-based {@code row:column} cell a Nexo glyph index points at. Nexo's index is 1-based (or a
+     * range {@code 1..3}, whose first value is used) and walks the grid row by row.
+     */
+    public static String nexoGridCell(String rawIndex, int columns) {
+        if (rawIndex == null || columns <= 0) return "0:0";
+        String first = rawIndex.split("\\.\\.", 2)[0].trim();
+        int index;
+        try {
+            index = Integer.parseInt(first);
+        } catch (NumberFormatException e) {
+            return "0:0";
+        }
+        if (index < 1) return "0:0";
+        return ((index - 1) / columns) + ":" + ((index - 1) % columns);
+    }
+
+    private void convertEmojiFile(ConfigFile configFile, File outputBaseDir, BukkitProgressBar progress, Map<String, ConfigurationSection> glyphsById) {
         File emojiFile = configFile.sourceFile();
         YamlConfiguration config = configFile.config();
 
@@ -247,15 +272,18 @@ public class NexoConverter extends Converter {
 
                 ceEmojiSection.set("keywords", placeholders);
 
-                int index = emojiSection.getInt("index", -1);
-                int rows = emojiSection.getInt("rows", 0);
-                int columns = emojiSection.getInt("columns", 0);
-
-                if (index != -1 && rows != 0 && columns != 0) {
-                    ceEmojiSection.set("image", finalKey + ":" + rows + ":" + columns);
-                } else {
-                    ceEmojiSection.set("image", finalKey + ":0:0");
+                String reference = emojiSection.getString("reference");
+                ConfigurationSection gridSource = emojiSection;
+                String imageKey = finalKey;
+                if (this.isValidString(reference)) {
+                    imageKey = "default:" + reference;
+                    ConfigurationSection referenced = glyphsById.get(reference);
+                    if (referenced != null) gridSource = referenced;
                 }
+                int rows = gridSource.getInt("rows", 0);
+                int columns = gridSource.getInt("columns", 0);
+
+                ceEmojiSection.set("image", imageKey + ":" + nexoGridCell(emojiSection.getString("index"), columns));
 
                 CraftEngineImageUtils.register(key, new ImageConversion(finalKey, rows, columns));
                 convertedCount++;
