@@ -2555,7 +2555,7 @@ public class NexoItemConverter extends ItemConverter {
             }
             String tracking_rotation = nexoPropertiesSection.getString("tracking_rotation", net.momirealms.craftengine.core.entity.display.Billboard.FIXED.name());
             try {
-                transformType = Billboard.valueOf(tracking_rotation);
+                transformType = Billboard.valueOf(tracking_rotation.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 Logger.debug(Message.WARNING__FURNITURE__UNKNOWN_TRACKING_ROTATION, Placeholder.of("item", this.itemId, "rotation", tracking_rotation));
             }
