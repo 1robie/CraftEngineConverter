@@ -1337,9 +1337,11 @@ public class IAConverter extends Converter {
         for (File f : listed) {
             if (f.isDirectory()) {
                 if (f.getName().equals("configs")) {
+                    // Already walks the whole folder: descending again would queue a nested configs/ twice.
                     totalItems += this.addAllYmlFilesRecursively(f, baseDir, toConvert, requiredSectionName);
+                } else {
+                    totalItems += this.populateQueueIA(baseDir, f, toConvert, requiredSectionName);
                 }
-                totalItems += this.populateQueueIA(baseDir, f, toConvert, requiredSectionName);
             }
         }
         return totalItems;
