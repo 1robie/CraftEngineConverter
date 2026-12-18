@@ -863,8 +863,12 @@ public class NexoConverter extends Converter {
                     soundConfiguration.addSound(this.createSound(sound, soundEntry));
                 }
 
-                List<?> soundsList = soundEntry.getList("sounds");
+                List<?> soundsList = soundEntry.getList("sounds", List.of());
                 for (Object soundObj : soundsList) {
+                    // The YAML loader keeps list entries as maps: wrap them, detached from the source file.
+                    if (soundObj instanceof Map<?, ?> soundMap) {
+                        soundObj = new YamlConfiguration().createSection("sound", soundMap);
+                    }
                     if (soundObj instanceof ConfigurationSection soundSection) {
                         String name = soundSection.getString("name");
                         if (name != null && !name.isEmpty()) {
