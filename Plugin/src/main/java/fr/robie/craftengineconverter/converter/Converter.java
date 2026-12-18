@@ -21,6 +21,7 @@ import fr.robie.yamllibrary.file.YamlConfiguration;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
+import fr.robie.craftengineconverter.api.utils.FileUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -455,6 +456,22 @@ public abstract class Converter extends ObjectUtils {
             this.copyFile(file, targetFile);
             progress.increment();
         }
+    }
+
+    /**
+     * Empties an output folder before a conversion writes to it. A dry run leaves the previous output
+     * untouched, so it never deletes what an earlier real run produced.
+     *
+     * @return whether the folder is ready (always true for a dry run)
+     */
+    protected boolean resetOutputFolder(@NotNull File folder) {
+        if (this.settings.dryRunEnabled()) {
+            return true;
+        }
+        if (folder.exists()) {
+            FileUtils.deleteDirectory(folder);
+        }
+        return folder.mkdirs();
     }
 
     private void copyFile(File source, File destination) throws IOException {

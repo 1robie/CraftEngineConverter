@@ -75,11 +75,7 @@ public class IAConverter extends Converter {
             return;
         }
 
-        if (outputFolder.exists()) {
-            FileUtils.deleteDirectory(outputFolder);
-        }
-
-        if (!outputFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputFolder)) {
             this.logDebug(Message.ERROR__CONVERTER__IA__OUTPUT_FOLDER_CREATION_FAILED, Logger.LogType.ERROR, Placeholder.of("path", outputFolder.getAbsolutePath()));
             return;
         }
@@ -347,10 +343,7 @@ public class IAConverter extends Converter {
             return;
         }
 
-        if (outputBase.exists()) {
-            FileUtils.deleteDirectory(outputBase);
-        }
-        if (!outputBase.mkdirs()) {
+        if (!this.resetOutputFolder(outputBase)) {
             this.logDebug(Message.ERROR__CONVERTER__IA__OUTPUT_FOLDER_CREATION_FAILED, Logger.LogType.ERROR, Placeholder.of("path", outputBase.getAbsolutePath()));
             return;
         }
@@ -628,11 +621,7 @@ public class IAConverter extends Converter {
             return;
         }
 
-        if (outputFolder.exists()) {
-            FileUtils.deleteDirectory(outputFolder);
-        }
-
-        if (!outputFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputFolder)) {
             this.logDebug(Message.ERROR__CONVERTER__IA__OUTPUT_FOLDER_CREATION_FAILED, Logger.LogType.ERROR, Placeholder.of("path", outputFolder.getAbsolutePath()));
             return;
         }
@@ -788,10 +777,7 @@ public class IAConverter extends Converter {
             this.logDebug(Message.ERROR__CONVERTER__IA__CONTENTS_FOLDER_NOT_FOUND, Logger.LogType.ERROR, Placeholder.of("path", inputFolder.getAbsolutePath()));
             return;
         }
-        if (outputFolder.exists()) {
-            FileUtils.deleteDirectory(outputFolder);
-        }
-        if (!outputFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputFolder)) {
             this.logDebug(Message.ERROR__CONVERTER__IA__OUTPUT_FOLDER_CREATION_FAILED, Logger.LogType.ERROR, Placeholder.of("path", outputFolder.getAbsolutePath()));
             return;
         }
@@ -1205,11 +1191,7 @@ public class IAConverter extends Converter {
                 return;
             }
 
-            if (outputPackFile.exists()) {
-                FileUtils.deleteDirectory(outputPackFile);
-            }
-
-            if (!outputPackFile.mkdirs()) {
+            if (!this.resetOutputFolder(outputPackFile)) {
                 this.logDebug(Message.ERROR__CONVERTER__IA__OUTPUT_FOLDER_CREATION_FAILED, Logger.LogType.ERROR, Placeholder.of("path", outputPackFile.getAbsolutePath()));
                 return;
             }
@@ -1333,8 +1315,9 @@ public class IAConverter extends Converter {
                 }
             }
 
-            JsonFileValidator jsonFileValidator = new JsonFileValidator(this.plugin, outputPackFile, optionalPlayer);
-            jsonFileValidator.validateAllJsonFiles();
+            if (!this.settings.dryRunEnabled()) {
+                new JsonFileValidator(this.plugin, outputPackFile, optionalPlayer).validateAllJsonFiles();
+            }
 
         } catch (Exception e) {
             Logger.error(Message.ERROR__PACK_CONVERSION__EXCEPTION, e, Placeholder.of("plugin", this.converterName));

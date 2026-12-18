@@ -68,11 +68,7 @@ public class NexoConverter extends Converter {
             return;
         }
 
-        if (outputBase.exists()) {
-            FileUtils.deleteDirectory(outputBase);
-        }
-
-        if (!outputBase.mkdirs()) {
+        if (!this.resetOutputFolder(outputBase)) {
             this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", outputBase.getName(), "path", outputBase.getAbsolutePath()));
             return;
         }
@@ -169,11 +165,7 @@ public class NexoConverter extends Converter {
             return;
         }
 
-        if (outputEmojisFolder.exists()) {
-            FileUtils.deleteDirectory(outputEmojisFolder);
-        }
-
-        if (!outputEmojisFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputEmojisFolder)) {
             this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", outputEmojisFolder.getName(), "path", outputEmojisFolder.getAbsolutePath()));
             return;
         }
@@ -328,10 +320,7 @@ public class NexoConverter extends Converter {
             this.logDebug(Message.WARNING__CONVERTER__RECIPES_DIRECTORY_NOT_FOUND, Logger.LogType.INFO, Placeholder.of("path", recipesFolder.getAbsolutePath()));
             return;
         }
-        if (outputFolder.exists()) {
-            FileUtils.deleteDirectory(outputFolder);
-        }
-        if (!outputFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputFolder)) {
             this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", outputFolder.getName(), "path", outputFolder.getAbsolutePath()));
             return;
         }
@@ -1030,11 +1019,7 @@ public class NexoConverter extends Converter {
             return;
         }
 
-        if (outputFolder.exists()) {
-            FileUtils.deleteDirectory(outputFolder);
-        }
-
-        if (!outputFolder.mkdirs()) {
+        if (!this.resetOutputFolder(outputFolder)) {
             this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", outputFolder.getName(), "path", outputFolder.getAbsolutePath()));
             return;
         }
@@ -1197,10 +1182,7 @@ public class NexoConverter extends Converter {
                 return;
             }
 
-            if (outputPackFile.exists()) {
-                FileUtils.deleteDirectory(outputPackFile);
-            }
-            if (!outputPackFile.mkdirs()) {
+            if (!this.resetOutputFolder(outputPackFile)) {
                 this.logDebug(Message.ERROR__MKDIR_FAILURE, Logger.LogType.ERROR, Placeholder.of("directory", outputPackFile.getName(), "path", outputPackFile.getAbsolutePath()));
                 return;
             }
@@ -1282,8 +1264,9 @@ public class NexoConverter extends Converter {
                 }
             }
 
-            JsonFileValidator jsonFileValidator = new JsonFileValidator(this.plugin, outputPackFile, optionalPlayer);
-            jsonFileValidator.validateAllJsonFiles();
+            if (!this.settings.dryRunEnabled()) {
+                new JsonFileValidator(this.plugin, outputPackFile, optionalPlayer).validateAllJsonFiles();
+            }
 
         } catch (Exception e) {
             Logger.error(Message.ERROR__PACK_CONVERSION__EXCEPTION, e, Placeholder.of("plugin", this.converterName));
