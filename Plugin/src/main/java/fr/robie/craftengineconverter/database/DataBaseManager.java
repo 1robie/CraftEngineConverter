@@ -101,7 +101,7 @@ public class DataBaseManager implements StorageManager {
         String user = databaseConfiguration.getString("user", "homestead");
         String password = databaseConfiguration.getString("password", "secret");
         String host = databaseConfiguration.getString("host", "192.168.10.10");
-        String dataBase = databaseConfiguration.getString("database", "homestead");
+        String dataBase = databaseConfiguration.getString("database", "homestead_db");
         String prefix = databaseConfiguration.getString("table-prefix", "cec_");
         int port = databaseConfiguration.getInt("port", 3306);
         boolean enableDebug = databaseConfiguration.getBoolean("debug", false);
