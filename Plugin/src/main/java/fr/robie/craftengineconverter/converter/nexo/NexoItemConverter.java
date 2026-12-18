@@ -2249,7 +2249,6 @@ public class NexoItemConverter extends ItemConverter {
                     BlockStatesMapper.getInstance().convertNoteBlockState(this.getConverter().getPluginType(), this.itemId, customVariation);
                 } catch (IllegalArgumentException e) {
                     Logger.debug(Message.WARNING__CONVERTER__NEXO__CUSTOM_BLOCK__BLOCK_DATA_FAILURE, Placeholder.of("variation", String.valueOf(customVariation), "item", this.itemId));
-                    e.printStackTrace();
                 }
             }
         }
