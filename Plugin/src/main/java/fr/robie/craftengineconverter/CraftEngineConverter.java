@@ -6,6 +6,7 @@ import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.database.StorageManager;
 import fr.robie.craftengineconverter.api.enums.ConverterOption;
+import fr.robie.craftengineconverter.api.enums.CraftEngineBlockState;
 import fr.robie.craftengineconverter.api.enums.Languages;
 import fr.robie.craftengineconverter.api.enums.Plugins;
 import fr.robie.craftengineconverter.api.format.Message;
@@ -153,9 +154,11 @@ public final class CraftEngineConverter extends CraftEngineConverterPlugin {
             Map<String, List<ConverterOption>> autoConvertOptions = Configuration.get(Keys.AUTO_CONVERT_ON_STARTUP_TYPES);
             List<CompletableFuture<Void>> futures = new ArrayList<>();
 
+            // Through convert(), like the command: it holds the converter's run lock and backs up its settings.
+            CraftEngineBlockState.resetAllLimits();
             if (autoConvertOptions.isEmpty()) {
                 for (Converter converter : this.converterMap.values()) {
-                    futures.add(converter.convertAll(Optional.empty()));
+                    futures.add(converter.convert(ConverterOption.ALL, Optional.empty(), false, 1));
                 }
             } else {
                 for (Map.Entry<String, List<ConverterOption>> entry : autoConvertOptions.entrySet()) {
