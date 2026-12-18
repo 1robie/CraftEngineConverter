@@ -124,7 +124,13 @@ public class JsonFileValidator {
         boolean modified = false;
 
         for (Map.Entry<String, JsonElement> entry : textures.entrySet()) {
-            String textureValue = entry.getValue().getAsString();
+            // A texture is a path string; anything else (an object, an array) has nothing to repair, and
+            // getAsString would throw and abandon the rest of this model.
+            JsonElement value = entry.getValue();
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+                continue;
+            }
+            String textureValue = value.getAsString();
             if (textureValue.endsWith(".png")) {
                 textureValue = textureValue.substring(0, textureValue.length() - 4);
             }
