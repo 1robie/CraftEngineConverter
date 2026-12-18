@@ -1571,7 +1571,10 @@ public class IAItemsConverter extends ItemConverter {
     private static final Set<String> HANDLED_ITEM_KEYS = Set.of(
             "name", "display_name", "lore", "resource", "graphics", "durability", "item_flags",
             "attribute_modifiers", "enchants", "item_model", "max_stack_size", "glint", "drop", "tooltip_style",
-            "consumable", "food", "jukebox_disc", "equipment", "specific_properties", "behaviours");
+            "consumable", "food", "jukebox_disc", "equipment", "specific_properties", "behaviours",
+            "material", "enchantment_glint_override",
+            // Consumed before conversion, by IAConverter, which skips disabled items.
+            "enabled");
 
     /** Keys under behaviours.furniture that convertFurniture reads; the rest are reported as left out. */
     private static final Set<String> HANDLED_FURNITURE_KEYS = Set.of(
