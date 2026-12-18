@@ -720,7 +720,6 @@ public class IAItemsConverter extends ItemConverter {
         }
 
         assetId = this.namespaced(assetId, this.namespace);
-        this.isValidString(assetId);
 
         this.setAssetId(assetId);
 
