@@ -2132,9 +2132,25 @@ public class NexoItemConverter extends ItemConverter {
     private static final Set<String> HANDLED_ITEM_KEYS = Set.of(
             "material", "itemname", "customname", "lore", "color", "unbreakable", "excludeFromInventory", "ItemFlags",
             "AttributeModifiers", "Enchantments", "Components", "Pack", "Mechanics",
-            "trim_material", "trim_pattern", "PotionEffects",
+            "trim_material", "trim_pattern", "PotionEffects", "CustomArmor",
             // Consumed before conversion, by NexoItemTemplates.
             "template", "templates", "injectId");
+
+    /** Every Components key this converter reads; the item-level digest treats Components as one key. */
+    private static final Set<String> HANDLED_COMPONENT_KEYS = Set.of(
+            "anvil_repairable", "attack_range", "blocks_attacks", "break_sound", "consumable", "custom_data",
+            "damage_resistant", "damage_type", "death_protection", "enchantable", "enchantment_glint_override",
+            "equippable", "fire_resistant", "food", "glider", "hide_tooltip", "item_model", "jukebox_playable",
+            "kinetic_weapon", "max_damage", "max_stack_size", "minimum_attack_charge", "painting_variant",
+            "piercing_weapon", "profile", "swing_animation", "tool", "tooltip_display", "tooltip_style",
+            "use_cooldown", "use_effects", "use_remainder", "weapon");
+
+    /** Every Pack key this converter reads. */
+    private static final Set<String> HANDLED_PACK_KEYS = Set.of(
+            "custom_model_data", "oversized_in_gui", "model", "parent_model", "texture", "textures",
+            "CustomArmor", "blocking_model", "blocking_texture", "cast_model", "cast_texture", "charged_model",
+            "firework_model", "throwing_model", "pulling_models", "pulling_0_model", "pulling_1_model",
+            "pulling_2_model");
 
     private static final Set<String> HANDLED_CUSTOM_BLOCK_KEYS = Set.of(
             "type", "custom_variation", "log_strip", "directional", "block_sounds", "hardness",
@@ -2147,6 +2163,10 @@ public class NexoItemConverter extends ItemConverter {
     @Override
     public void reportUnsupportedConfiguration() {
         this.reportUnhandledKeys("", this.nexoItemSection, HANDLED_ITEM_KEYS);
+        this.reportUnhandledKeys("Components",
+                this.nexoItemSection.getConfigurationSection("Components"), HANDLED_COMPONENT_KEYS);
+        this.reportUnhandledKeys("Pack",
+                this.nexoItemSection.getConfigurationSection("Pack"), HANDLED_PACK_KEYS);
         this.reportUnhandledKeys("Mechanics.custom_block",
                 this.nexoItemSection.getConfigurationSection("Mechanics.custom_block"), HANDLED_CUSTOM_BLOCK_KEYS);
         this.reportUnhandledKeys("Mechanics.furniture",
