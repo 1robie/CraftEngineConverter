@@ -2176,6 +2176,8 @@ public class NexoItemConverter extends ItemConverter {
     private void convertCustomBlockMechanic(ConfigurationSection nexoCustomBlockSection) {
         ModelConfiguration modelConfiguration = this.craftEngineItemsConfiguration.getModelConfiguration();
         if (modelConfiguration == null) {
+            // A block needs a model to render: without one it is not written, so say so.
+            this.reportUnsupported("Mechanics.custom_block");
             return;
         }
         BlockConfiguration blockConfiguration = new BlockConfiguration(this.itemId);
