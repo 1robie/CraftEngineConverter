@@ -1742,8 +1742,6 @@ public class IAItemsConverter extends ItemConverter {
         // fixed_rotation snaps ItemsAdder's placement yaw to the four directions.
         boolean fixedRotation = furnitureSection.getBoolean("fixed_rotation", false);
 
-        double heightSize = furnitureSection.getDouble("hitbox.height", 1.0);
-
         Double sitHeight = null;
         if (behavioursSection.contains("furniture_sit.sit_height")) {
             sitHeight = behavioursSection.getDouble("furniture_sit.sit_height", 0d);
@@ -1751,12 +1749,6 @@ public class IAItemsConverter extends ItemConverter {
 
         for (FurniturePlacement placement : placements) {
 
-            // In the display's own frame, so on a wall, where the display is tipped onto its back, lifting the model
-            // by half its height moves it out from the wall as it lifts it off the floor.
-            FloatsUtils placementTranslation  = switch (placement) {
-                case GROUND, WALL -> new FloatsUtils(3, new float[]{0f, (float) heightSize / 2f, 0f});
-                case CEILING -> new FloatsUtils(3, new float[]{0f, (float) -heightSize / 2f, 0f});
-            };
 
             // On a ceiling ItemsAdder hangs the furniture upside down: the left rotation becomes half a turn about
             // Z, and the armor stand presets move down to meet the ceiling.
@@ -1787,10 +1779,11 @@ public class IAItemsConverter extends ItemConverter {
                 itemDisplay.setPitch(90f);
             }
             itemDisplay.display().setBillboard(transformType);
+            // Only the configured translation: ItemsAdder stands the display on the floor (or the wall, or the
+            // ceiling) and lifts the model no further.
             if (translation.isUpdated()) {
                 itemDisplay.display().setTranslation(translation.getValue(0), translation.getValue(1), translation.getValue(2));
             }
-            itemDisplay.display().addTranslation(placementTranslation.getValue(0), translation.isUpdated() ? 0 : placementTranslation.getValue(1), placementTranslation.getValue(2));
             if (scale.isUpdated()) {
                 itemDisplay.display().setScale(scale.getValue(0), scale.getValue(1), scale.getValue(2));
             }
@@ -1805,50 +1798,24 @@ public class IAItemsConverter extends ItemConverter {
             // Walk-through unless solid: true, ItemsAdder's default.
             boolean solid = furnitureSection.getBoolean("solid", false);
             switch (placement) {
-                case GROUND -> this.parseItemsAdderHitboxes(
-                        iaHitboxesSection,
-                        solid,
-                        hitboxList,
-                        sitHeight,
-                        widthOffset,
-                        AxisMode.CENTER,
-                        AxisMode.POSITIVE,
-                        AxisMode.CENTER,
-                        false
-                );
-                case WALL -> this.parseItemsAdderHitboxes(
-                        iaHitboxesSection,
-                        solid,
-                        hitboxList,
-                        sitHeight,
-                        widthOffset,
-                        AxisMode.CENTER,
-                        AxisMode.POSITIVE,
-                        AxisMode.CENTER,
-                        true
-                );
-                case CEILING -> this.parseItemsAdderHitboxes(
-                        iaHitboxesSection,
-                        solid,
-                        hitboxList,
-                        sitHeight,
-                        widthOffset,
-                        AxisMode.CENTER,
-                        AxisMode.NEGATIVE,
-                        AxisMode.CENTER,
-                        false
-                );
+                // On the floor ItemsAdder stands the furniture in the middle of its block, 0.001 above the floor.
+                case GROUND -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
+                        0.001, 0, 0.5, 0.5, false);
+                // On a wall, in the middle of the face, half a block up and 0.001 out from it. The box is laid out
+                // as on the floor: ItemsAdder does not tip it over with the model.
+                case WALL -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
+                        0.5, 0.5, 0.001, 0, false);
+                case CEILING -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
+                        0.001, 0, 0.5, 0.5, true);
             }
 
             Placement placementConfig = furnitureConfiguration.getOrCreatePlacement(placement);
             if (fixedRotation && placement != FurniturePlacement.WALL) {
                 placementConfig.getRules().setRotation(FurnitureRotation.FOUR);
             }
-            if (placement == FurniturePlacement.WALL) {
-                // ItemsAdder centres wall furniture on the face it was put on; CraftEngine places it where the
-                // player clicked unless told otherwise.
-                placementConfig.getRules().setAlignment(AlignmentRule.CENTER);
-            }
+            // ItemsAdder stands furniture in the middle of its block, or of the wall face it was put on, and its
+            // hitbox cells are whole blocks; CraftEngine places it where the player clicked unless told otherwise.
+            placementConfig.getRules().setAlignment(AlignmentRule.CENTER);
             placementConfig.addElement(element);
             hitboxList.forEach(baseHitbox -> {
                if (turnHalf && placement != FurniturePlacement.WALL) {
@@ -1869,38 +1836,60 @@ public class IAItemsConverter extends ItemConverter {
         this.getCraftEngineItemsConfiguration().addItemConfiguration(furnitureConfiguration);
     }
 
+    /**
+     * ItemsAdder's hitbox, laid out as its own code does. In the furniture's frame, x to its right and z ahead, the box
+     * is {@code width} wide centred on {@code -width_offset}, {@code length} deep centred on {@code +length_offset},
+     * and {@code height} tall from {@code height_offset}. A walk-through one is that box. A solid one puts a barrier
+     * in every block reached by walking a one-block grid through the box shrunk by half a block on every side.
+     * <p>
+     * The grid depends on where ItemsAdder stands the furniture within its block ({@code ia...}) and where CraftEngine
+     * does ({@code ce...}): vertically, and along the facing, where a wall moves it to the face behind it. Across the
+     * facing both stand it in the middle.
+     *
+     * @param downward hung from a ceiling: the box hangs down from it
+     */
     private void parseItemsAdderHitboxes(
             @Nullable ConfigurationSection iaHitboxesSection,
             boolean solid,
             List<BaseHitbox> hitboxes,
             Double seatPosition,
             double widthOffset,
-            AxisMode xMode,
-            AxisMode yMode,
-            AxisMode zMode,
-            boolean onWall
+            double iaY, double ceY,
+            double iaAhead, double ceAhead,
+            boolean downward
     ) {
-        if (!solid) {
-            // Furniture players walk through: one interaction hitbox the size of the configured box, which can be
-            // hit and sat on but does not collide. A grid of shulkers made it a wall.
-            double boxWidth = iaDouble(iaHitboxesSection, "width", 1.0);
-            double boxHeight = iaDouble(iaHitboxesSection, "height", 1.0);
-            double boxLength = iaDouble(iaHitboxesSection, "length", 1.0);
-            InteractionHitbox hitbox = new InteractionHitbox();
-            double x = axisCenter(xMode, boxWidth) + widthOffset;
-            double bottom = axisBottom(yMode, boxHeight) + iaDouble(iaHitboxesSection, "height_offset", 0.0);
-            double z = axisCenter(zMode, boxLength) + iaDouble(iaHitboxesSection, "length_offset", 0.0);
-            if (onWall) {
-                // The box tipped onto its back with the model: its height runs out from the wall and its length
-                // down it. An interaction box is upright with a square base, so the base covers width and height.
-                hitbox.setWidth((float) Math.max(boxWidth, boxHeight));
-                hitbox.setHeight((float) boxLength);
-                hitbox.setPosition((float) x, (float) (-z - boxLength / 2), (float) (bottom + boxHeight / 2));
-            } else {
-                hitbox.setWidth((float) Math.max(boxWidth, boxLength));
-                hitbox.setHeight((float) boxHeight);
-                hitbox.setPosition((float) x, (float) bottom, (float) z);
+        double width = iaDouble(iaHitboxesSection, "width", 1.0);
+        double height = iaDouble(iaHitboxesSection, "height", 1.0);
+        double length = iaDouble(iaHitboxesSection, "length", 1.0);
+        double heightOffset = iaDouble(iaHitboxesSection, "height_offset", 0.0);
+        double lengthOffset = iaDouble(iaHitboxesSection, "length_offset", 0.0);
+
+        List<float[]> cells = new ArrayList<>();
+        if (solid) {
+            // Read as ItemsAdder reads it facing south, where its right is west: a cell east of the middle is on
+            // its left. Placing is the same in every facing, turned.
+            List<Double> across = gridCells(-width / 2 + widthOffset, width / 2 + widthOffset, 0.5, 0.5);
+            List<Double> ahead = gridCells(-length / 2 + lengthOffset, length / 2 + lengthOffset, iaAhead, ceAhead);
+            List<Double> up = gridCells(heightOffset, height + heightOffset, iaY, ceY);
+            for (double east : across) {
+                for (double cellAhead : ahead) {
+                    for (double centre : up) {
+                        double bottom = centre - 0.5;
+                        cells.add(new float[]{(float) (0.0 - east), (float) (downward ? 0.0 - bottom - 1 : bottom), (float) cellAhead});
+                    }
+                }
             }
+        }
+
+        if (cells.isEmpty()) {
+            // Walk-through, or a solid box too small to reach a whole block, which ItemsAdder leaves without
+            // barriers: one interaction box, which can be hit and sat on but does not collide.
+            InteractionHitbox hitbox = new InteractionHitbox();
+            hitbox.setWidth((float) Math.max(width, length));
+            hitbox.setHeight((float) height);
+            hitbox.setPosition((float) (0.0 - widthOffset),
+                    (float) (downward ? 0.0 - heightOffset - height : heightOffset),
+                    (float) lengthOffset);
             if (seatPosition != null) {
                 hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
             }
@@ -1908,58 +1897,29 @@ public class IAItemsConverter extends ItemConverter {
             return;
         }
 
-        // Numbers in ItemsAdder, not whole blocks: getInt cut a 1.5 wide hitbox to 1 and a 0.5 offset to 0. The
-        // hitbox is built of whole cells, so a fractional size takes the next whole number of them.
-        int width = (int) Math.ceil(iaDouble(iaHitboxesSection, "width", 1.0));     // X
-        int height = (int) Math.ceil(iaDouble(iaHitboxesSection, "height", 1.0));   // Y
-        int length = (int) Math.ceil(iaDouble(iaHitboxesSection, "length", 1.0));   // Z
-
-        float heightOffset = (float) iaDouble(iaHitboxesSection, "height_offset", 0.0);
-        float lengthOffset = (float) iaDouble(iaHitboxesSection, "length_offset", 0.0);
-
-        int startX = switch (xMode) {
-            case CENTER -> -(width / 2);
-            case POSITIVE -> 0;
-            case NEGATIVE -> -(width - 1);
-        };
-
-        int startY = switch (yMode) {
-            case CENTER -> -(height / 2);
-            case POSITIVE -> 0;
-            case NEGATIVE -> -(height - 1);
-        };
-
-        int startZ = switch (zMode) {
-            case CENTER -> -(length / 2);
-            case POSITIVE -> 0;
-            case NEGATIVE -> -(length - 1);
-        };
-
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-                for (int z = 0; z < length; z++) {
-
-                    float finalX = (float) (startX + x + widthOffset);
-                    float finalY = startY + y + heightOffset;
-                    float finalZ = startZ + z + lengthOffset;
-
-                    ShulkerHitbox hitbox = new ShulkerHitbox();
-                    if (onWall) {
-                        // Tipped onto its back as the model is: the cell spanning finalY..finalY+1 up from the floor
-                        // spans that far out from the wall, and finalZ forward becomes finalZ down.
-                        hitbox.setPosition(finalX, 0f - finalZ - 0.5f, finalY + 0.5f);
-                    } else {
-                        hitbox.setPosition(finalX, finalY, finalZ);
-                    }
-
-                    if (x == 0 && y == 0 && z == 0 && seatPosition != null) {
-                        hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
-                    }
-
-                    hitboxes.add(hitbox);
-                }
+        for (int i = 0; i < cells.size(); i++) {
+            float[] cell = cells.get(i);
+            ShulkerHitbox hitbox = new ShulkerHitbox();
+            hitbox.setPosition(cell[0], cell[1], cell[2]);
+            if (i == 0 && seatPosition != null) {
+                hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
             }
+            hitboxes.add(hitbox);
         }
+    }
+
+    /**
+     * The centres of the blocks ItemsAdder fills along one axis of a box spanning {@code min} to {@code max} from the
+     * furniture: it walks from half a block inside one end in steps of one, while it is still half a block inside the
+     * other, and takes the block under each step. {@code ia} and {@code ce} are where ItemsAdder and CraftEngine stand
+     * the furniture within its block on that axis; the centres are returned from where CraftEngine stands it.
+     */
+    public static List<Double> gridCells(double min, double max, double ia, double ce) {
+        Set<Double> centres = new LinkedHashSet<>();
+        for (double step = min + 0.5; step <= max - 0.5 + 1e-6; step += 1) {
+            centres.add(Math.floor(ia + step) + 0.5 - ce);
+        }
+        return new ArrayList<>(centres);
     }
 
     private static final float[] IDENTITY_QUATERNION = {0f, 0f, 0f, 1f};
@@ -2003,32 +1963,8 @@ public class IAItemsConverter extends ItemConverter {
                 a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]};
     }
 
-    /** Where a box of this size is centred on a horizontal axis, matching the cells of a solid hitbox. */
-    private static double axisCenter(AxisMode mode, double size) {
-        return switch (mode) {
-            case CENTER -> 0;
-            case POSITIVE -> (size - 1) / 2;
-            case NEGATIVE -> -(size - 1) / 2;
-        };
-    }
-
-    /** Where a box of this height starts on the vertical axis, matching the cells of a solid hitbox. */
-    private static double axisBottom(AxisMode mode, double size) {
-        return switch (mode) {
-            case CENTER -> 0.5 - size / 2;
-            case POSITIVE -> 0;
-            case NEGATIVE -> 1 - size;
-        };
-    }
-
     private static double iaDouble(@Nullable ConfigurationSection section, String key, double fallback) {
         return section == null ? fallback : section.getDouble(key, fallback);
-    }
-
-    private enum AxisMode {
-        CENTER,
-        POSITIVE,
-        NEGATIVE
     }
 
 }
