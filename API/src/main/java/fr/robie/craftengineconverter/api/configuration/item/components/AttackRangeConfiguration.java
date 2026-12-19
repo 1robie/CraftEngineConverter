@@ -26,8 +26,8 @@ public class AttackRangeConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection attackRangeSection = this.getOrCreateSection(components, "minecraft:attack_range");
+        ConfigurationSection attackRangeSection = this.getComponentSection(itemSection, "minecraft:attack_range");
+        if (attackRangeSection == null) return;
 
         if (this.minReach != 0.0) {
             attackRangeSection.set("min_reach", this.clamp(this.minReach, 0.0, 64.0));

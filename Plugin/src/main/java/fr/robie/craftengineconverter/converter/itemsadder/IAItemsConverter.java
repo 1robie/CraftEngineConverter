@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.converter.itemsadder;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.configuration.conditions.SurvivesExplosionCondition;
@@ -99,7 +100,7 @@ public class IAItemsConverter extends ItemConverter {
                 ? material.substring("minecraft:".length())
                 : material;
         try {
-            this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(bareMaterial.toUpperCase(Locale.ROOT)));
+            this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(VersionProfile.target().vanillaId(bareMaterial).toUpperCase(Locale.ROOT)));
         } catch (Exception ignored) {
         }
     }

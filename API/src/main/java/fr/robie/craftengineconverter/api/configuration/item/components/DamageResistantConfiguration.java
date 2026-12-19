@@ -14,8 +14,8 @@ public class DamageResistantConfiguration implements ItemConfigurationSerializab
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection damageResistantComponent = this.getOrCreateSection(components, "minecraft:damage_resistant");
+        ConfigurationSection damageResistantComponent = this.getComponentSection(itemSection, "minecraft:damage_resistant");
+        if (damageResistantComponent == null) return;
         damageResistantComponent.set("types", this.damageResistantType);
     }
 }

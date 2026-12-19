@@ -17,8 +17,7 @@ public class MinimumAttackChargeConfiguration implements ItemConfigurationSerial
         if (this.minimumAttackCharge < 0 || this.minimumAttackCharge > 1) {
             return;
         }
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection attackChargeComponent = this.getOrCreateSection(components, "minecraft:attack_charge");
-        attackChargeComponent.set("minimum_attack_charge", this.minimumAttackCharge);
+        // A bare float, not an object: minecraft:minimum_attack_charge: 0.5
+        this.setComponent(itemSection, "minecraft:minimum_attack_charge", this.minimumAttackCharge);
     }
 }

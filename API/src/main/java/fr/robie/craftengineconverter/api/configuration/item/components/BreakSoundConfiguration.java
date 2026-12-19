@@ -16,8 +16,8 @@ public class BreakSoundConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection breakSoundComponent = this.getOrCreateSection(components, "minecraft:break_sound");
+        ConfigurationSection breakSoundComponent = this.getComponentSection(itemSection, "minecraft:break_sound");
+        if (breakSoundComponent == null) return;
         breakSoundComponent.set("sound_id", this.breakSound);
         breakSoundComponent.set("range", this.range);
     }

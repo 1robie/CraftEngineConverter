@@ -14,8 +14,8 @@ public class JukeboxPlayableConfiguration implements ItemConfigurationSerializab
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection jukeboxPlayableComponent = this.getOrCreateSection(components, "minecraft:jukebox_playable");
+        ConfigurationSection jukeboxPlayableComponent = this.getComponentSection(itemSection, "minecraft:jukebox_playable");
+        if (jukeboxPlayableComponent == null) return;
         jukeboxPlayableComponent.set("song", this.song);
     }
 }

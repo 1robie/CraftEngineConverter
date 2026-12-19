@@ -17,8 +17,8 @@ public class UseCooldownConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection useCooldownComponent = this.getOrCreateSection(components, "minecraft:use_cooldown");
+        ConfigurationSection useCooldownComponent = this.getComponentSection(itemSection, "minecraft:use_cooldown");
+        if (useCooldownComponent == null) return;
         useCooldownComponent.set("seconds", this.seconds);
         if (this.cooldownGroup != null) {
             useCooldownComponent.set("cooldown_group", this.cooldownGroup);

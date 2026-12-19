@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.converter;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.manager.FileCacheManager;
@@ -66,7 +67,7 @@ public final class DefaultMaterialResolver {
         // CraftEngine writes namespaced ids; only the path names a Bukkit Material.
         String value = name.contains(":") ? name.substring(name.indexOf(':') + 1) : name;
         try {
-            return Material.valueOf(value.trim().toUpperCase(Locale.ROOT));
+            return Material.valueOf(VersionProfile.target().vanillaId(value.trim()).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             Logger.warn("CraftEngine's item.default-material is '" + name + "', which is not a known material");
             return null;

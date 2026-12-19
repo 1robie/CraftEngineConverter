@@ -17,8 +17,10 @@ javaRelease = "21"
 paper = "1.21.4-R0.1-SNAPSHOT"
 # The newest Paper the plugin supports. `./gradlew check` compiles every module's sources against it
 # too (compileJavaAgainstLatestPaper), so an API that 26.x removed or changed fails the build instead
-# of failing at runtime on a 26.x server. Pinned to a build: Paper warns that 26.4.+ may resolve to a
-# breaking build.
+# of failing at runtime on a 26.x server. `build.+` follows the newest build of that Minecraft version
+# (Gradle re-checks dynamic versions every 24 hours; `--refresh-dependencies` forces it). It stays on
+# 26.4.1 on purpose: a wider `26.4.+` could jump to 26.4.2, which may break, and moving to a new
+# Minecraft version also means updating VersionProfile.NEWEST (a test fails until both agree).
 paperLatest = "26.4.1.build.+"
 # Plain Minecraft version of the `runServer` development server, and the JDK it runs on
 # (1.21.x runs on 21, 26.x needs 25).

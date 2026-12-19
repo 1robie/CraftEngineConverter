@@ -35,8 +35,8 @@ public class PlayerProfileConfiguration implements ItemConfigurationSerializable
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection profileSection = this.getOrCreateSection(components, "minecraft:profile");
+        ConfigurationSection profileSection = this.getComponentSection(itemSection, "minecraft:profile");
+        if (profileSection == null) return;
 
         if (this.name != null && !this.name.isBlank()) {
             profileSection.set("name", this.name);

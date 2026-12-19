@@ -24,8 +24,8 @@ public class FoodConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection foodComponent = this.getOrCreateSection(components, "minecraft:food");
+        ConfigurationSection foodComponent = this.getComponentSection(itemSection, "minecraft:food");
+        if (foodComponent == null) return;
         foodComponent.set("nutrition", this.nutrition);
         foodComponent.set("saturation", this.saturation);
         if (this.canAlwaysEat) {

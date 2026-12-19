@@ -44,8 +44,8 @@ public class KineticWeaponConfiguration implements ItemConfigurationSerializable
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection kineticSection = this.getOrCreateSection(components, "minecraft:kinetic_weapon");
+        ConfigurationSection kineticSection = this.getComponentSection(itemSection, "minecraft:kinetic_weapon");
+        if (kineticSection == null) return;
 
         if (this.delayTicks > 0) {
             kineticSection.set("delay_ticks", this.delayTicks);

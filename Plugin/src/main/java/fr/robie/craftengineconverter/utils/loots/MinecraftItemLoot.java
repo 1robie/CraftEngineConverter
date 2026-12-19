@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.utils.loots;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import org.bukkit.Material;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +18,7 @@ public class MinecraftItemLoot extends ItemLoot {
             if (name.regionMatches(true, 0, "minecraft:", 0, "minecraft:".length())) {
                 name = name.substring("minecraft:".length());
             }
-            this.material = Material.valueOf(name.toUpperCase(Locale.ROOT).replace("-", "_"));
+            this.material = Material.valueOf(VersionProfile.target().vanillaId(name.replace("-", "_")).toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid Minecraft item name: " + itemName);
         }

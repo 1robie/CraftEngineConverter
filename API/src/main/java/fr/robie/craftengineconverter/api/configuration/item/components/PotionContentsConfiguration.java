@@ -46,8 +46,8 @@ public class PotionContentsConfiguration implements ItemConfigurationSerializabl
             return;
         }
 
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection potionContents = this.getOrCreateSection(components, "minecraft:potion_contents");
+        ConfigurationSection potionContents = this.getComponentSection(itemSection, "minecraft:potion_contents");
+        if (potionContents == null) return;
 
         if (this.potion != null) {
             potionContents.set("potion", this.potion);

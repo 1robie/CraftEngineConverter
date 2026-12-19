@@ -44,8 +44,8 @@ public class BlockPredicateConfiguration implements ItemConfigurationSerializabl
             return;
         }
 
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection predicateSection = this.getOrCreateSection(components, this.type.getComponentKey());
+        ConfigurationSection predicateSection = this.getComponentSection(itemSection, this.type.getComponentKey());
+        if (predicateSection == null) return;
 
         List<Map<String, Object>> serialized = new ArrayList<>();
         for (BlockPredicate predicate : this.predicates) {

@@ -17,7 +17,6 @@ public class PaintingVariantConfiguration implements ItemConfigurationSerializab
         if (this.variant.isEmpty()) {
             return;
         }
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        components.set("minecraft:painting/variant", this.variant);
+        this.setComponent(itemSection, "minecraft:painting/variant", this.variant);
     }
 }

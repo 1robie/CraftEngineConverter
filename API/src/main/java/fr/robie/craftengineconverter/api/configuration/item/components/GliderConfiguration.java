@@ -17,7 +17,6 @@ public class GliderConfiguration implements ItemConfigurationSerializable {
         if (!this.hasGlider) {
             return;
         }
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        components.set("minecraft:glider", true);
+        this.setComponent(itemSection, "minecraft:glider", true);
     }
 }

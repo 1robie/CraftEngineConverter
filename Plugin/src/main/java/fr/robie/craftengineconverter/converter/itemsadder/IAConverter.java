@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.converter.itemsadder;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.CraftEngineConverter;
 import fr.robie.craftengineconverter.api.cache.FileCacheEntry;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
@@ -23,7 +24,6 @@ import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.manager.FileCacheManager;
 import fr.robie.craftengineconverter.api.progress.BukkitProgressBar;
 import fr.robie.craftengineconverter.api.utils.FileUtils;
-import fr.robie.craftengineconverter.api.utils.MinecraftVersion;
 import fr.robie.craftengineconverter.common.BlockStatesMapper;
 import fr.robie.craftengineconverter.common.PluginNameMapper;
 import fr.robie.craftengineconverter.common.records.ImageConversion;
@@ -1118,7 +1118,7 @@ public class IAConverter extends Converter {
                 ? itemReference.substring("minecraft:".length())
                 : itemReference;
         try {
-            Material material = Material.valueOf(vanillaName.toUpperCase(Locale.ROOT));
+            Material material = Material.valueOf(VersionProfile.target().vanillaId(vanillaName).toUpperCase(Locale.ROOT));
             return "minecraft:" + material.name().toLowerCase(Locale.ROOT);
         } catch (IllegalArgumentException ignored) {
         }
@@ -1142,11 +1142,6 @@ public class IAConverter extends Converter {
         String mappedId = PluginNameMapper.getInstance().getNewName(Plugins.ITEMS_ADDER, itemReference);
         if (this.isValidString(mappedId)) {
             return mappedId;
-        }
-
-        String itemReferenceLowerCase = vanillaName.toLowerCase(Locale.ROOT);
-        if (itemReferenceLowerCase.equalsIgnoreCase("iron_chain") && MinecraftVersion.getCurrentVersion().isBefore(MinecraftVersion.V1_21_9)) {
-            return "minecraft:chain";
         }
 
         Placeholder.Builder placeholderBuilder = Placeholder.builder();

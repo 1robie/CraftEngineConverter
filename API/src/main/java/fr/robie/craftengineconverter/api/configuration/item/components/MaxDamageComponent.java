@@ -16,7 +16,6 @@ public class MaxDamageComponent implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        components.set("minecraft:max_damage", this.maxDamage);
+        this.setComponent(itemSection, "minecraft:max_damage", this.maxDamage);
     }
 }

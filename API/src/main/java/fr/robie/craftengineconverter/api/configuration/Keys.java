@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.api.configuration;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import com.google.gson.reflect.TypeToken;
 import fr.robie.craftengineconverter.api.configuration.loader.ConfigurationTrees;
 import fr.robie.craftengineconverter.api.enums.ArmorConverter;
@@ -110,7 +111,7 @@ public final class Keys {
                     if (name.isBlank() || name.equalsIgnoreCase("auto")) return "auto";
                     String value = name.contains(":") ? name.substring(name.indexOf(':') + 1) : name;
                     try {
-                        return Material.valueOf(value.trim().toUpperCase(Locale.ROOT));
+                        return Material.valueOf(VersionProfile.target().vanillaId(value.trim()).toUpperCase(Locale.ROOT));
                     } catch (IllegalArgumentException ignored) {
                         return "auto";
                     }

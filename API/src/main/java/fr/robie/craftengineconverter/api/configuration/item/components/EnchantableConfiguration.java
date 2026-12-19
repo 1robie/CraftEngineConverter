@@ -15,8 +15,8 @@ public class EnchantableConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection enchantableComponent = this.getOrCreateSection(components, "minecraft:enchantable");
+        ConfigurationSection enchantableComponent = this.getComponentSection(itemSection, "minecraft:enchantable");
+        if (enchantableComponent == null) return;
         enchantableComponent.set("value", this.enchantability);
     }
 

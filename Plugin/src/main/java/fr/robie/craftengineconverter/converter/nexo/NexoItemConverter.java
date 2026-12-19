@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.converter.nexo;
 
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.api.builder.TimerBuilder;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
@@ -124,7 +125,7 @@ public class NexoItemConverter extends ItemConverter {
     @Override
     public void convertMaterial() {
         try {
-            this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(this.nexoItemSection.getString("material", "").toUpperCase(Locale.ROOT)));
+            this.craftEngineItemsConfiguration.setMaterial(Material.valueOf(VersionProfile.target().vanillaId(this.nexoItemSection.getString("material", "")).toUpperCase(Locale.ROOT)));
         } catch (Exception ignored) {
         }
     }
@@ -1005,8 +1006,9 @@ public class NexoItemConverter extends ItemConverter {
 
     private void processBlockOrTag(String input, List<String> blockArray, List<String> tagsArray) {
         try {
-            Material.valueOf(input.toUpperCase(Locale.ROOT));
-            String normalized = input.toLowerCase(Locale.ROOT);
+            String id = VersionProfile.target().vanillaId(input);
+            Material.valueOf(id.toUpperCase(Locale.ROOT));
+            String normalized = id.toLowerCase(Locale.ROOT);
             if (!normalized.contains(":")) {
                 normalized = "minecraft:" + normalized;
             }

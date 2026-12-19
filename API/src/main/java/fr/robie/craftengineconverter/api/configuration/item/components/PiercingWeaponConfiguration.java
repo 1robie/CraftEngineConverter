@@ -22,8 +22,8 @@ public class PiercingWeaponConfiguration implements ItemConfigurationSerializabl
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection piercingSection = this.getOrCreateSection(components, "minecraft:piercing_weapon");
+        ConfigurationSection piercingSection = this.getComponentSection(itemSection, "minecraft:piercing_weapon");
+        if (piercingSection == null) return;
 
         if (!this.dealsKnockback) {
             piercingSection.set("deals_knockback", false);

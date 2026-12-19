@@ -15,7 +15,7 @@ public class EnchantmentGlintOverrideConfiguration implements ItemConfigurationS
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        this.getComponentsSection(itemSection).set("minecraft:enchantment_glint_override", this.enchantGlintOverride);
+        this.setComponent(itemSection, "minecraft:enchantment_glint_override", this.enchantGlintOverride);
     }
 
 }

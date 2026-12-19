@@ -20,8 +20,8 @@ public class UseRemainderConfiguration implements ItemConfigurationSerializable 
             return;
         }
 
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection useRemainderSection = this.getOrCreateSection(components, "minecraft:use_remainder");
+        ConfigurationSection useRemainderSection = this.getComponentSection(itemSection, "minecraft:use_remainder");
+        if (useRemainderSection == null) return;
         useRemainderSection.set("item", this.remainderItemId);
         if (this.remainderCount > 1) {
             useRemainderSection.set("count", this.remainderCount);

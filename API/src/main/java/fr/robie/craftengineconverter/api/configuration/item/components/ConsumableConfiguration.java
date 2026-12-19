@@ -32,8 +32,8 @@ public class ConsumableConfiguration extends AbstractEffectsConfiguration {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection consumableSection = this.getOrCreateSection(components, "minecraft:consumable");
+        ConfigurationSection consumableSection = this.getComponentSection(itemSection, "minecraft:consumable");
+        if (consumableSection == null) return;
 
         if (!this.sound.equals("entity.generic.eat")) {
             consumableSection.set("sound", this.sound);

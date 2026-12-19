@@ -35,8 +35,8 @@ public class BlocksAttacksConfiguration implements ItemConfigurationSerializable
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection blocksAttacksSection = this.getOrCreateSection(components, "minecraft:blocks_attacks");
+        ConfigurationSection blocksAttacksSection = this.getComponentSection(itemSection, "minecraft:blocks_attacks");
+        if (blocksAttacksSection == null) return;
 
         if (this.blockDelaySeconds != 0) {
             blocksAttacksSection.set("block_delay_seconds", this.blockDelaySeconds);

@@ -37,8 +37,8 @@ public class SwingAnimationConfiguration implements ItemConfigurationSerializabl
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection swingAnimationSection = this.getOrCreateSection(components, "minecraft:swing_animation");
+        ConfigurationSection swingAnimationSection = this.getComponentSection(itemSection, "minecraft:swing_animation");
+        if (swingAnimationSection == null) return;
 
         if (this.type != AnimationType.WHACK) {
             swingAnimationSection.set("type", this.type.toKey());

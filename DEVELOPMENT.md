@@ -111,7 +111,8 @@ jar - shaded libraries included - is newer than Java 21.
 
 The same `check` covers the other end of the supported range. Everything compiles against the
 **oldest** supported Paper (`paper`, 1.21.4), so a newer API cannot slip in. Two tasks then test
-against the **newest** (`paperLatest`, pinned to a 26.x build):
+against the **newest** (`paperLatest`, the newest build of the newest supported Minecraft version, e.g.
+`26.4.1.build.+`):
 
 - `compileJavaAgainstLatestPaper` (every module) compiles the same sources against it, and
   throws the output away. It fails if an API the code uses was removed or changed at source level.

@@ -30,8 +30,8 @@ public class UseEffectsConfiguration implements ItemConfigurationSerializable {
 
     @Override
     public void serialize(@NotNull YamlConfiguration yamlConfiguration, @NotNull String path, @NotNull ConfigurationSection itemSection, @NotNull String itemId) {
-        ConfigurationSection components = this.getComponentsSection(itemSection);
-        ConfigurationSection useEffectsSection = this.getOrCreateSection(components, "minecraft:use_effects");
+        ConfigurationSection useEffectsSection = this.getComponentSection(itemSection, "minecraft:use_effects");
+        if (useEffectsSection == null) return;
 
         if (this.canSprint) {
             useEffectsSection.set("can_sprint", true);
