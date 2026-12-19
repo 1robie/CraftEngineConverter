@@ -10,13 +10,17 @@ import java.util.Locale;
 import java.util.Map;
 
 public class ItemDisplayElement extends ItemElement {
-    private ItemDisplayType displayTransform = ItemDisplayType.FIXED;
+    // CraftEngine's own default: a transform left unwritten renders as NONE, so every other one must be written.
+    private ItemDisplayType displayTransform = ItemDisplayType.NONE;
+    private float yaw = 0f;
 
     private final DisplayProperties display = new DisplayProperties();
 
     public ItemDisplayElement(@NotNull String item) { super(item); }
 
     public void setDisplayTransform(@NotNull ItemDisplayType transform) { this.displayTransform = transform; }
+    /** Degrees added to the furniture's own yaw. */
+    public void setYaw(float yaw) { this.yaw = yaw; }
     public DisplayProperties display() { return this.display; }
 
     @Override
@@ -24,8 +28,10 @@ public class ItemDisplayElement extends ItemElement {
         Map<String, Object> data = new HashMap<>();
         data.put("type", "item_display");
         super.serialize(data);
-        if (this.displayTransform != ItemDisplayType.FIXED)
+        if (this.displayTransform != ItemDisplayType.NONE)
             data.put("display-transform", this.displayTransform.name().toLowerCase(Locale.ROOT));
+        if (this.yaw != 0f)
+            data.put("yaw", this.yaw);
         this.display.serialize(data);
         return data;
     }

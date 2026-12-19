@@ -23,6 +23,13 @@ public abstract class BaseHitbox implements Hitbox {
             data.put("seats", this.seats);
     }
 
+    /** Turns the hitbox half a turn about the furniture's vertical axis. */
+    public void turnHalf() {
+        // 0f - v, not -v: a negated zero would be written as -0.0.
+        this.position.setValue(0, 0f - this.position.getValue(0));
+        this.position.setValue(2, 0f - this.position.getValue(2));
+    }
+
     public void addPosition(float x, float y, float z) {
         this.position.addValue(0, x);
         this.position.addValue(1, y);

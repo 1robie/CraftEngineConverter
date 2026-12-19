@@ -12,6 +12,7 @@ import java.util.Map;
 public class ArmorStandElement extends ItemElement {
     private final FloatsUtils scale = new FloatsUtils(3, new float[]{1, 1, 1});
     private boolean isSmall = false;
+    private float yaw = 0f;
     private DyeColor glowColor = DyeColor.WHITE;
 
     public ArmorStandElement(@NotNull String item) { super(item); }
@@ -22,6 +23,8 @@ public class ArmorStandElement extends ItemElement {
         this.scale.setValue(2, z);
     }
     public void setSmall(boolean small) { this.isSmall = small; }
+    /** Degrees added to the furniture's own yaw. */
+    public void setYaw(float yaw) { this.yaw = yaw; }
     public void setGlowColor(@NotNull DyeColor glowColor) { this.glowColor = glowColor; }
 
     @Override
@@ -33,6 +36,8 @@ public class ArmorStandElement extends ItemElement {
             data.put("scale", this.scale.toString());
         if (this.isSmall)
             data.put("small", true);
+        if (this.yaw != 0f)
+            data.put("yaw", this.yaw);
         if (this.glowColor != DyeColor.WHITE)
             data.put("glow-color", this.glowColor.name().toLowerCase(Locale.ROOT));
         return data;

@@ -1579,7 +1579,8 @@ public class IAItemsConverter extends ItemConverter {
 
     /** Keys under behaviours.furniture that convertFurniture reads; the rest are reported as left out. */
     private static final Set<String> HANDLED_FURNITURE_KEYS = Set.of(
-            "entity", "small", "placeable_on", "display_transformation", "light_level", "hitbox", "sound", "solid");
+            "entity", "small", "placeable_on", "display_transformation", "light_level", "hitbox", "sound", "solid",
+            "opposite_direction");
 
     private static final Set<String> HANDLED_SPECIFIC_PROPERTIES = Set.of(
             "armor", "block", "potion", "book", "leather_horse_armor");
@@ -1639,7 +1640,9 @@ public class IAItemsConverter extends ItemConverter {
 
         // --- Display properties ---
         Billboard transformType = Billboard.FIXED;
-        ItemDisplayType displayType = ItemDisplayType.NONE;
+        // ItemsAdder renders furniture with FIXED unless display_transformation names another transform, which
+        // applies the model's display.fixed entry: often the scale and rotation the model was built to rely on.
+        ItemDisplayType displayType = ItemDisplayType.FIXED;
         FloatsUtils displayTranslation = new FloatsUtils(3, new float[]{0f, 0f, 0f});
 //        if (!small) {
 //            displayTranslation.addValue(1, 1f);
@@ -1678,6 +1681,10 @@ public class IAItemsConverter extends ItemConverter {
             }
             ConfigurationSection scaleSection = displayTransformationSection.getConfigurationSection("scale");
             String legacyModel = displayTransformationSection.getString("adjust_legacy_model", "").toLowerCase(Locale.ROOT);
+            if (legacyModel.isEmpty() && entityType == IAEntityTypes.ITEM_FRAME) {
+                // What ItemsAdder's own migration writes for item frame furniture.
+                legacyModel = "item_frame";
+            }
             if (!legacyModel.isEmpty()) {
                 // ItemsAdder's migration turns old armor stand and item frame furniture into item displays and sets
                 // adjust_legacy_model, which replaces the transformation with a preset matching the old entity.
@@ -1731,6 +1738,21 @@ public class IAItemsConverter extends ItemConverter {
             }
         }
 
+        // An item frame with no display_transformation still gets ItemsAdder's item frame preset.
+        if (entityType == IAEntityTypes.ITEM_FRAME && !this.isNotNull(displayTransformationSection)) {
+            displayType = ItemDisplayType.FIXED;
+            scale.setValue(0, 0.5f);
+            scale.setValue(1, 0.5f);
+            scale.setValue(2, 0.5f);
+            float half = (float) Math.sqrt(0.5);
+            rotation = new float[]{half, 0f, 0f, -half};
+        }
+
+        // On the floor or ceiling ItemsAdder faces furniture the way the player looks, half a turn more with
+        // opposite_direction; CraftEngine faces it towards the player. So unless opposite_direction is set, the
+        // model and its hitboxes turn half a turn inside the furniture to land where ItemsAdder put them.
+        boolean turnHalf = !furnitureSection.getBoolean("opposite_direction", false);
+
         double heightSize = furnitureSection.getDouble("hitbox.height", 1.0);
 
         Double sitHeight = null;
@@ -1755,6 +1777,9 @@ public class IAItemsConverter extends ItemConverter {
                 if (small) {
                     armorStand.setSmall(true);
                 }
+                if (turnHalf && placement != FurniturePlacement.WALL) {
+                    armorStand.setYaw(180f);
+                }
                 element = armorStand;
             } else {
                 ItemDisplayElement itemDisplay = new ItemDisplayElement(this.itemId);
@@ -1762,8 +1787,9 @@ public class IAItemsConverter extends ItemConverter {
                 if (light >= 0) {
                     itemDisplay.display().setBrightness(light, -1);
                 }
-                if (displayType != ItemDisplayType.NONE) {
-                    itemDisplay.setDisplayTransform(displayType);
+                itemDisplay.setDisplayTransform(displayType);
+                if (turnHalf && placement != FurniturePlacement.WALL) {
+                    itemDisplay.setYaw(180f);
                 }
                 itemDisplay.display().setBillboard(transformType);
                 if (displayTranslation.isUpdated()) {
@@ -1817,6 +1843,9 @@ public class IAItemsConverter extends ItemConverter {
             Placement placementConfig = furnitureConfiguration.getOrCreatePlacement(placement);
             placementConfig.addElement(element);
             hitboxList.forEach(baseHitbox -> {
+               if (turnHalf && placement != FurniturePlacement.WALL) {
+                   baseHitbox.turnHalf();
+               }
                if (placement == FurniturePlacement.WALL) {
                    baseHitbox.addPosition(placementTranslation.getValue(0) + displayTranslation.getValue(0), placementTranslation.getValue(1) + (displayTranslation.isUpdated() ? 0 : displayTranslation.getValue(1)), placementTranslation.getValue(2) + displayTranslation.getValue(2));
                }
