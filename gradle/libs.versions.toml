@@ -27,18 +27,29 @@ paperLatest = "26.4.1.build.+"
 minecraft = "1.21.11"
 runServerJava = "21"
 
+# --- Plugins the converter hooks into ----------------------------------------------------------------
+# The plain version is the OLDEST supported release: the code compiles against it. The `...Latest`
+# version is the NEWEST one: `:Plugin:verifyApiLinkage` proves the compiled hook code still links
+# against it (see DEVELOPMENT.md). Raise `...Latest` when a release comes out (one with support for a
+# new Minecraft version especially); raise the plain one only to drop support for older releases.
 craftengine = "26.11"
+craftengineLatest = "26.11"
+itemsadder = "4.0.18-beta-10"
+itemsadderLatest = "4.0.18-beta-10"
+nexo = "1.30.2"
+nexoLatest = "1.31.0"
+packetevents = "2.14.0"
+# 2.15.0 added Minecraft 26.4 (2.14.0 stops at 26.3).
+packeteventsLatest = "2.15.1"
+placeholderapi = "2.12.3"
+placeholderapiLatest = "2.12.3"
 
 adventure = "5.2.0"
 bstats = "3.2.1"
 folialib = "0.5.2"
-itemsadder = "4.0.18-beta-10"
 junit = "6.1.3"
 messageflow = "1.1.2"
-nexo = "1.30.2"
-packetevents = "2.14.0"
 paperdispatch = "1.2.1"
-placeholderapi = "2.12.3"
 reflections = "0.10.2"
 sarah = "1.27"
 snakeyaml = "2.7"
@@ -76,6 +87,16 @@ packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", ver
 placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
 reflections = { module = "org.reflections:reflections", version.ref = "reflections" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
+
+# --- Newest supported hook APIs, for verifyApiLinkage only -------------------
+craftengine-core-latest = { module = "net.momirealms:craft-engine-core", version.ref = "craftengineLatest" }
+craftengine-bukkit-latest = { module = "net.momirealms:craft-engine-bukkit", version.ref = "craftengineLatest" }
+itemsadder-latest = { group = "beer.devs", name = "itemsadder-api", version.ref = "itemsadderLatest" }
+nexo-latest = { module = "com.nexomc:nexo", version.ref = "nexoLatest" }
+packetevents-spigot-latest = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packeteventsLatest" }
+# The spigot artifact is only the platform layer; the API the hook calls lives here.
+packetevents-api-latest = { module = "com.github.retrooper:packetevents-api", version.ref = "packeteventsLatest" }
+placeholderapi-latest = { module = "me.clip:placeholderapi", version.ref = "placeholderapiLatest" }
 
 # --- Test --------------------------------------------------------------------
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

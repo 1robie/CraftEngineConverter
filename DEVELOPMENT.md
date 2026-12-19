@@ -121,6 +121,11 @@ against the **newest** (`paperLatest`, the newest build of the newest supported 
   the JVM links it. It catches what a source compile misses: a changed return type, a method that
   became static, a class that became an interface. Each of those is a `NoSuchMethodError` or
   `IncompatibleClassChangeError` on a 26.x server. It checks shaded libraries too.
+  The plugins the hooks call into get the same treatment: the code compiles against the **oldest**
+  supported CraftEngine, Nexo, ItemsAdder, PacketEvents and PlaceholderAPI (the plain catalog
+  versions), and this task links it against the **newest** (`craftengineLatest`, `nexoLatest`,
+  ...). Raise a `...Latest` version when that plugin ships a release, especially one for a new
+  Minecraft version.
 
 When either fails, guard the call with a `MinecraftVersion` check (or reflection behind one helper),
 or move it into a small version module that compiles against the newer API. Bump `paperLatest` when

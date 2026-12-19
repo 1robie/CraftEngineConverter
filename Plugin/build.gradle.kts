@@ -114,13 +114,42 @@ val verifyBytecode = tasks.register<VerifyBytecodeTask>("verifyBytecode") {
     report = layout.buildDirectory.file("reports/verifyBytecode.txt")
 }
 
-// The jar is compiled against the oldest supported Paper; this proves its bytecode still links
-// against the newest one (see VerifyApiLinkageTask).
+// The newest supported release of every plugin the hooks call into (the `...Latest` catalog versions).
+// Not transitive: only the plugins' own classes are checked, and a supertype outside them is taken as
+// unchanged. paper-api comes from latestPaperCompileClasspath.
+val latestHookApis = configurations.create("latestHookApis") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, libs.versions.javaToolchain.get().toInt())
+    }
+}
+
+dependencies {
+    latestHookApis(libs.craftengine.core.latest)
+    latestHookApis(libs.craftengine.bukkit.latest)
+    latestHookApis(libs.itemsadder.latest)
+    latestHookApis(libs.nexo.latest)
+    latestHookApis(libs.packetevents.spigot.latest)
+    latestHookApis(libs.packetevents.api.latest)
+    latestHookApis(libs.placeholderapi.latest)
+}
+
+// The jar is compiled against the oldest supported Paper and hook plugins; this proves its bytecode
+// still links against the newest ones (see VerifyApiLinkageTask).
 val verifyApiLinkage = tasks.register<VerifyApiLinkageTask>("verifyApiLinkage") {
     group = "verification"
-    description = "Fails if the shaded jar calls a Paper API that the newest supported Paper changed."
+    description = "Fails if the shaded jar calls an API that the newest supported Paper or hook plugin changed."
     jar = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
-    apiClasspath.from(configurations.named("latestPaperCompileClasspath"))
+    // Hook APIs first: when a class is on both, the first wins, and latestPaperCompileClasspath also
+    // carries the OLDEST CraftEngine (it is a compileOnly dependency of this module).
+    apiClasspath.from(latestHookApis, configurations.named("latestPaperCompileClasspath"))
     apiPackages = listOf(
         "org/bukkit/",
         "io/papermc/paper/",
@@ -128,8 +157,19 @@ val verifyApiLinkage = tasks.register<VerifyApiLinkageTask>("verifyApiLinkage") 
         "net/kyori/",
         "com/mojang/brigadier/",
         "net/md_5/bungee/",
+        "net/momirealms/craftengine/",
+        "com/nexomc/",
+        "dev/lone/itemsadder/",
+        "com/github/retrooper/packetevents/",
+        "io/github/retrooper/packetevents/",
+        "me/clip/placeholderapi/",
     )
-    apiLabel = libs.versions.paperLatest.map { "paper-api $it" }
+    apiLabel = providers.provider {
+        val v = libs.versions
+        "paper-api ${v.paperLatest.get()}, CraftEngine ${v.craftengineLatest.get()}, " +
+            "ItemsAdder ${v.itemsadderLatest.get()}, Nexo ${v.nexoLatest.get()}, " +
+            "PacketEvents ${v.packeteventsLatest.get()}, PlaceholderAPI ${v.placeholderapiLatest.get()}"
+    }
     report = layout.buildDirectory.file("reports/verifyApiLinkage.txt")
 }
 
