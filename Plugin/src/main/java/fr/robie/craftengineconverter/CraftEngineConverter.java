@@ -190,21 +190,21 @@ public final class CraftEngineConverter extends CraftEngineConverterPlugin {
 
         if (Configuration.get(Keys.WORLD_CONVERTER_ENABLE)) {
             this.registerListener(this.worldConverterManager);
+            if (Configuration.get(Keys.WORLD_CONVERTER_NEXO_HOOK)) {
+                this.worldConverterManager.registerConverter(new NexoWorldConverter(this));
+            }
+            if (Configuration.get(Keys.WORLD_CONVERTER_ITEMS_ADDER_HOOK)) {
+                this.worldConverterManager.registerConverter(new ItemsAdderWorldConverter(this));
+            }
         }
 
         if (Plugins.NEXO.isEnabled() && Configuration.get(Keys.NEXO_ENABLE_HOOK)) {
             this.registerListener(new NexoBlockConverter(this));
             this.registerListener(new NexoFurnitureConverter(this));
-            if (Configuration.get(Keys.WORLD_CONVERTER_ENABLE) && Configuration.get(Keys.WORLD_CONVERTER_NEXO_HOOK)) {
-                this.worldConverterManager.registerConverter(new NexoWorldConverter(this));
-            }
         }
         if (Plugins.ITEMS_ADDER.isEnabled() && Configuration.get(Keys.ITEMS_ADDER_ENABLE_HOOK)) {
             this.registerListener(new ItemsAdderBlockConverter(this));
             this.registerListener(new ItemsAdderFurnitureConverter(this));
-            if (Configuration.get(Keys.WORLD_CONVERTER_ENABLE) && Configuration.get(Keys.WORLD_CONVERTER_ITEMS_ADDER_HOOK)) {
-                this.worldConverterManager.registerConverter(new ItemsAdderWorldConverter(this));
-            }
         }
 
         Logger.info(Message.MESSAGE__PLUGIN__STARTUP__COMPLETE, Placeholder.of("time", TimerBuilder.formatTimeAuto(System.currentTimeMillis() - startTime)));
