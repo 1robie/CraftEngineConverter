@@ -55,6 +55,15 @@ abstract class VerifyApiLinkageTask : DefaultTask() {
     @get:Input
     abstract val apiLabel: org.gradle.api.provider.Property<String>
 
+    /**
+     * References known not to run, as `caller -> member`: a problem is allowed when the method using
+     * the reference contains `caller` and the description of the problem contains `member`. The JVM
+     * links a call site only when it first runs, so an unreachable reference to a missing member is
+     * harmless; list each one with the reason it cannot run.
+     */
+    @get:Input
+    abstract val allowedUnresolved: ListProperty<String>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -123,12 +132,29 @@ abstract class VerifyApiLinkageTask : DefaultTask() {
         val own = Index().apply { addJar(jar.get().asFile) }
         val api = Index().apply { apiClasspath.files.filter { it.isFile && it.name.endsWith(".jar") }.forEach(::addJar) }
 
-        fun lookup(name: String): ClassInfo? = own.classes[name] ?: api.classes[name]
+        // JDK classes (java.lang.Object, Enum, Record, ...) are read from the JDK running this build, so
+        // a lookup walks through them instead of giving up there: every hierarchy ends at Object.
+        val jdk = Index()
+        val jdkMissing = HashSet<String>()
+        fun jdkLookup(name: String): ClassInfo? {
+            jdk.classes[name]?.let { return it }
+            if (name in jdkMissing) return null
+            val bytes = ClassLoader.getSystemResourceAsStream("$name.class")?.use { it.readBytes() }
+            if (bytes == null) {
+                jdkMissing += name
+                return null
+            }
+            jdk.add(bytes)
+            return jdk.classes[name]
+        }
+
+        fun lookup(name: String): ClassInfo? = own.classes[name] ?: api.classes[name] ?: jdkLookup(name)
 
         /**
-         * Resolves [name]+[desc] from [owner] up through superclasses and interfaces. Returns the
-         * declaring member, or `null` if not found. Reaching a class outside both indexes (the JDK)
-         * counts as found: the JDK is the same on every server.
+         * Resolves [name]+[desc] from [owner] up through superclasses and interfaces, JDK classes
+         * included. Returns the declaring member, or `null` if not found. Reaching a class that is
+         * nowhere (a dependency of a hook plugin left off [apiClasspath]) means "cannot tell", and is
+         * not reported.
          */
         fun resolve(owner: String, name: String, desc: String, field: Boolean): Pair<Member?, Boolean> {
             val seen = HashSet<String>()
@@ -166,8 +192,11 @@ abstract class VerifyApiLinkageTask : DefaultTask() {
                 opcode == Opcodes.GETSTATIC || opcode == Opcodes.PUTSTATIC
             // Only references that end up in the API: a call on our own subclass of an API type
             // resolves into the API too, and is checked.
+            // Only API owners, and our own classes that inherit from an API type (their inherited
+            // members resolve into the API). JDK owners are the same on every server.
+            val ours = own.classes.containsKey(owner)
+            if (!isApi(owner) && !(ours && inheritsApi(owner, ::lookup, ::isApi))) return
             val ownerInfo = lookup(owner)
-            if (!isApi(owner) && (ownerInfo == null || own.classes.containsKey(owner) && !inheritsApi(owner, ::lookup, ::isApi))) return
             checked++
             if (ownerInfo == null) {
                 problems += Problem(where, "class $owner does not exist (needed for $name)")
@@ -243,6 +272,15 @@ abstract class VerifyApiLinkageTask : DefaultTask() {
             }
         }
 
+        val allowed = allowedUnresolved.getOrElse(emptyList()).map { entry ->
+            val (caller, member) = entry.split("->").map(String::trim)
+            caller to member
+        }
+        val allowedProblems = problems.filter { problem ->
+            allowed.any { (caller, member) -> caller in problem.where && member in problem.what }
+        }.toSet()
+        problems.removeAll(allowedProblems)
+
         if (problems.isNotEmpty()) {
             val byWhat = problems.groupBy({ it.what }, { it.where })
             val text = byWhat.entries.take(40).joinToString("\n") { (what, wheres) ->
@@ -255,7 +293,8 @@ abstract class VerifyApiLinkageTask : DefaultTask() {
             )
         }
 
-        val summary = "$checked API references, all linking on ${apiLabel.get()}"
+        val allowedNote = if (allowedProblems.isEmpty()) "" else " (${allowedProblems.size} known-unreachable reference(s) allowed)"
+        val summary = "$checked API references, all linking on ${apiLabel.get()}$allowedNote"
         report.get().asFile.writeText("$summary\n")
         logger.lifecycle("verifyApiLinkage: $summary")
     }

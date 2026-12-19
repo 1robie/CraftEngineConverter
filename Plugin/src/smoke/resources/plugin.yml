@@ -1,0 +1,6 @@
+name: CraftEngineConverterSmokeTest
+version: 1.0.0
+main: fr.robie.craftengineconverter.smoke.SmokeTestPlugin
+api-version: '1.21'
+description: Stops the server once started, for the CraftEngineConverter smoke test. Never shipped.
+softdepend: [CraftEngine, CraftEngineConverter]

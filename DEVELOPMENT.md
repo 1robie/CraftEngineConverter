@@ -54,6 +54,32 @@ Two things are still manual, once:
   (PlaceholderAPI, packetevents) can be fetched automatically - see the commented `downloadPlugins`
   block at the bottom of [Plugin/build.gradle.kts](Plugin/build.gradle.kts).
 
+### One server per supported version
+
+Besides `runServer`, `:Plugin` has a dev server for each end of the supported range and for the Java
+boundary: 1.21.4 (oldest), 1.21.11 (last 1.x, Java 21), 26.1.2 (first 26.x, Java 25) and 26.4.1
+(newest). Each runs on the JDK its version needs, in its own directory (`Plugin/run-<version>/`,
+git-ignored: a world cannot go back to an older version) and on its own port (25601-25604).
+CraftEngine (`craftengineLatest`) is downloaded from Modrinth, so nothing has to be copied in.
+
+| Task | What it does |
+| --- | --- |
+| `./gradlew :Plugin:run1_21_4` (`run1_21_11`, `run26_1_2`, `run26_4_1`) | Interactive server, like `runServer`. The first start stops at the EULA, as above. |
+| `./gradlew :Plugin:smokeTest -Psmoke.acceptEula=true` | Boots every version in turn with the freshly built jar, stops each once started, and fails unless CraftEngineConverter enabled with no linkage error (`NoSuchMethodError`, `NoClassDefFoundError`, `UnsupportedClassVersionError`, ...) and no error from its classes. One version: `smoke26_4_1`. |
+
+The smoke runs live in `Plugin/build/smoke/<version>/`. Passing `-Psmoke.acceptEula=true` is you
+accepting [Mojang's EULA](https://aka.ms/MinecraftEULA) for those servers; without it the tasks stop
+before starting anything. The smoke test is not part of `check`: it downloads a server jar per version
+and takes minutes.
+
+A helper plugin built from `Plugin/src/smoke/` (never shipped) stops each server five seconds after it
+has started, once CraftEngine's and the converter's startup tasks have had time to log any error.
+
+CraftEngine has to support the version too, or the converter (which requires it) cannot load; the task
+then says so rather than blaming the converter. When the last CraftEngine release does not support the
+newest Minecraft yet, test with a build of your own: `-Psmoke.craftEngineJar=C:/path/to/craftengine.jar`
+(the `run<Version>` tasks take it too).
+
 ### JVM arguments
 
 All configured from `gradle.properties`, or per invocation:
@@ -126,6 +152,14 @@ against the **newest** (`paperLatest`, the newest build of the newest supported 
   versions), and this task links it against the **newest** (`craftengineLatest`, `nexoLatest`,
   ...). Raise a `...Latest` version when that plugin ships a release, especially one for a new
   Minecraft version.
+- `:Plugin:verifyApiLinkage<version>` (1.21.5 to 26.3) link the same jar against every Paper release
+  line in between. Both ends are not enough: Paper's API is not monotonic. `MavenLibraryResolver`'s
+  `MAVEN_CENTRAL_DEFAULT_MIRROR` is in the 1.21.4 API, gone in 1.21.5 and back in 1.21.6, and the
+  loader that used it stopped every plugin from loading on 1.21.4 and 1.21.5 servers. Add a line to
+  `intermediatePaperApis` in `Plugin/build.gradle.kts` for each new Minecraft version.
+- A reference that cannot run - shaded paper-dispatch has a few, for Paper API this plugin never
+  calls - is listed in `knownUnreachableReferences` as `calling method -> missing member`, with the
+  reason. The task prints how many it allowed; anything else missing still fails the build.
 
 When either fails, guard the call with a `MinecraftVersion` check (or reflection behind one helper),
 or move it into a small version module that compiles against the newer API. Bump `paperLatest` when

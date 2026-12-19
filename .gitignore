@@ -120,6 +120,8 @@ buildNumber.properties
 
 # Common working directory
 run/
+# Per-version dev servers (:Plugin:run1_21_4 and the like).
+run-*/
 logs/
 /AGENTS.md
 .classpath
