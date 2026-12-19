@@ -61,6 +61,7 @@ import fr.robie.messageflow.logger.Logger;
 import fr.robie.yamllibrary.ConfigurationSection;
 import net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier;
 import net.momirealms.craftengine.core.entity.EquipmentSlot;
+import net.momirealms.craftengine.core.entity.furniture.AlignmentRule;
 import net.momirealms.craftengine.core.entity.display.Billboard;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
@@ -1750,9 +1751,10 @@ public class IAItemsConverter extends ItemConverter {
 
         for (FurniturePlacement placement : placements) {
 
+            // In the display's own frame, so on a wall, where the display is tipped onto its back, lifting the model
+            // by half its height moves it out from the wall as it lifts it off the floor.
             FloatsUtils placementTranslation  = switch (placement) {
-                case WALL -> new FloatsUtils(3, new float[]{0f, -1f, 0.5f}); // TODO: check to sizeProportion
-                case GROUND -> new FloatsUtils(3, new float[]{0f, (float) heightSize / 2f, 0f});
+                case GROUND, WALL -> new FloatsUtils(3, new float[]{0f, (float) heightSize / 2f, 0f});
                 case CEILING -> new FloatsUtils(3, new float[]{0f, (float) -heightSize / 2f, 0f});
             };
 
@@ -1777,6 +1779,12 @@ public class IAItemsConverter extends ItemConverter {
             itemDisplay.setDisplayTransform(displayType);
             if (turnHalf && placement != FurniturePlacement.WALL) {
                 itemDisplay.setYaw(180f);
+            }
+            if (placement == FurniturePlacement.WALL) {
+                // On a wall ItemsAdder faces the furniture out from the face it was put on, as CraftEngine does, and
+                // pitches it 90 degrees: the model lies on its back, its base against the wall. opposite_direction
+                // plays no part there.
+                itemDisplay.setPitch(90f);
             }
             itemDisplay.display().setBillboard(transformType);
             if (translation.isUpdated()) {
@@ -1805,7 +1813,8 @@ public class IAItemsConverter extends ItemConverter {
                         widthOffset,
                         AxisMode.CENTER,
                         AxisMode.POSITIVE,
-                        AxisMode.CENTER
+                        AxisMode.CENTER,
+                        false
                 );
                 case WALL -> this.parseItemsAdderHitboxes(
                         iaHitboxesSection,
@@ -1814,8 +1823,9 @@ public class IAItemsConverter extends ItemConverter {
                         sitHeight,
                         widthOffset,
                         AxisMode.CENTER,
+                        AxisMode.POSITIVE,
                         AxisMode.CENTER,
-                        AxisMode.POSITIVE
+                        true
                 );
                 case CEILING -> this.parseItemsAdderHitboxes(
                         iaHitboxesSection,
@@ -1825,7 +1835,8 @@ public class IAItemsConverter extends ItemConverter {
                         widthOffset,
                         AxisMode.CENTER,
                         AxisMode.NEGATIVE,
-                        AxisMode.CENTER
+                        AxisMode.CENTER,
+                        false
                 );
             }
 
@@ -1833,13 +1844,15 @@ public class IAItemsConverter extends ItemConverter {
             if (fixedRotation && placement != FurniturePlacement.WALL) {
                 placementConfig.getRules().setRotation(FurnitureRotation.FOUR);
             }
+            if (placement == FurniturePlacement.WALL) {
+                // ItemsAdder centres wall furniture on the face it was put on; CraftEngine places it where the
+                // player clicked unless told otherwise.
+                placementConfig.getRules().setAlignment(AlignmentRule.CENTER);
+            }
             placementConfig.addElement(element);
             hitboxList.forEach(baseHitbox -> {
                if (turnHalf && placement != FurniturePlacement.WALL) {
                    baseHitbox.turnHalf();
-               }
-               if (placement == FurniturePlacement.WALL) {
-                   baseHitbox.addPosition(placementTranslation.getValue(0) + displayTranslation.getValue(0), placementTranslation.getValue(1) + (displayTranslation.isUpdated() ? 0 : displayTranslation.getValue(1)), placementTranslation.getValue(2) + displayTranslation.getValue(2));
                }
                placementConfig.addHitbox(baseHitbox);
             });
@@ -1864,7 +1877,8 @@ public class IAItemsConverter extends ItemConverter {
             double widthOffset,
             AxisMode xMode,
             AxisMode yMode,
-            AxisMode zMode
+            AxisMode zMode,
+            boolean onWall
     ) {
         if (!solid) {
             // Furniture players walk through: one interaction hitbox the size of the configured box, which can be
@@ -1873,12 +1887,20 @@ public class IAItemsConverter extends ItemConverter {
             double boxHeight = iaDouble(iaHitboxesSection, "height", 1.0);
             double boxLength = iaDouble(iaHitboxesSection, "length", 1.0);
             InteractionHitbox hitbox = new InteractionHitbox();
-            hitbox.setWidth((float) Math.max(boxWidth, boxLength));
-            hitbox.setHeight((float) boxHeight);
-            hitbox.setPosition(
-                    (float) (axisCenter(xMode, boxWidth) + widthOffset),
-                    (float) (axisBottom(yMode, boxHeight) + iaDouble(iaHitboxesSection, "height_offset", 0.0)),
-                    (float) (axisCenter(zMode, boxLength) + iaDouble(iaHitboxesSection, "length_offset", 0.0)));
+            double x = axisCenter(xMode, boxWidth) + widthOffset;
+            double bottom = axisBottom(yMode, boxHeight) + iaDouble(iaHitboxesSection, "height_offset", 0.0);
+            double z = axisCenter(zMode, boxLength) + iaDouble(iaHitboxesSection, "length_offset", 0.0);
+            if (onWall) {
+                // The box tipped onto its back with the model: its height runs out from the wall and its length
+                // down it. An interaction box is upright with a square base, so the base covers width and height.
+                hitbox.setWidth((float) Math.max(boxWidth, boxHeight));
+                hitbox.setHeight((float) boxLength);
+                hitbox.setPosition((float) x, (float) (-z - boxLength / 2), (float) (bottom + boxHeight / 2));
+            } else {
+                hitbox.setWidth((float) Math.max(boxWidth, boxLength));
+                hitbox.setHeight((float) boxHeight);
+                hitbox.setPosition((float) x, (float) bottom, (float) z);
+            }
             if (seatPosition != null) {
                 hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
             }
@@ -1922,7 +1944,13 @@ public class IAItemsConverter extends ItemConverter {
                     float finalZ = startZ + z + lengthOffset;
 
                     ShulkerHitbox hitbox = new ShulkerHitbox();
-                    hitbox.setPosition(finalX, finalY, finalZ);
+                    if (onWall) {
+                        // Tipped onto its back as the model is: the cell spanning finalY..finalY+1 up from the floor
+                        // spans that far out from the wall, and finalZ forward becomes finalZ down.
+                        hitbox.setPosition(finalX, 0f - finalZ - 0.5f, finalY + 0.5f);
+                    } else {
+                        hitbox.setPosition(finalX, finalY, finalZ);
+                    }
 
                     if (x == 0 && y == 0 && z == 0 && seatPosition != null) {
                         hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);

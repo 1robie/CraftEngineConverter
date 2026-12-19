@@ -41,6 +41,14 @@ class FurnitureElementTest {
     }
 
     @Test
+    void writesPitchForWallFurniture() {
+        ItemDisplayElement display = new ItemDisplayElement("default:shelf");
+        display.setPitch(90f);
+        assertEquals(90f, display.serialize().get("pitch"));
+        assertFalse(new ItemDisplayElement("default:shelf").serialize().containsKey("pitch"));
+    }
+
+    @Test
     void writesAnArmorStandScaleAsOneNumber() {
         ArmorStandElement armorStand = new ArmorStandElement("default:chair");
         armorStand.setScale(0.5f);

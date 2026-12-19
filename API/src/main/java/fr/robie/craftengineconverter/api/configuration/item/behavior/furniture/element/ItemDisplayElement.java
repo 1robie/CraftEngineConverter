@@ -13,6 +13,7 @@ public class ItemDisplayElement extends ItemElement {
     // CraftEngine's own default: a transform left unwritten renders as NONE, so every other one must be written.
     private ItemDisplayType displayTransform = ItemDisplayType.NONE;
     private float yaw = 0f;
+    private float pitch = 0f;
 
     private final DisplayProperties display = new DisplayProperties();
 
@@ -21,6 +22,8 @@ public class ItemDisplayElement extends ItemElement {
     public void setDisplayTransform(@NotNull ItemDisplayType transform) { this.displayTransform = transform; }
     /** Degrees added to the furniture's own yaw. */
     public void setYaw(float yaw) { this.yaw = yaw; }
+    /** Degrees added to the furniture's own pitch; 90 tips the model forward onto its back. */
+    public void setPitch(float pitch) { this.pitch = pitch; }
     public DisplayProperties display() { return this.display; }
 
     @Override
@@ -32,6 +35,8 @@ public class ItemDisplayElement extends ItemElement {
             data.put("display-transform", this.displayTransform.name().toLowerCase(Locale.ROOT));
         if (this.yaw != 0f)
             data.put("yaw", this.yaw);
+        if (this.pitch != 0f)
+            data.put("pitch", this.pitch);
         this.display.serialize(data);
         return data;
     }
