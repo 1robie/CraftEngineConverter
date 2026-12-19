@@ -1,5 +1,5 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import io.papermc.paperweight.userdev.ReobfArtifactConfiguration
+import craftengineconverter.VerifyBytecodeTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import xyz.jpenilla.runpaper.task.RunServer
@@ -7,19 +7,15 @@ import xyz.jpenilla.runpaper.task.RunServer
 plugins {
     id("craftengineconverter.java-conventions")
     alias(libs.plugins.shadow)
-    alias(libs.plugins.paperweight.userdev)
     alias(libs.plugins.run.paper)
 }
 
 val pluginVersion: String = project.version.toString()
 
-paperweight {
-    injectPaperRepository = false
-    reobfArtifactConfiguration = ReobfArtifactConfiguration.MOJANG_PRODUCTION
-}
-
 dependencies {
-    paperweight.paperDevBundle(libs.versions.paper.get())
+    // Plain paper-api, not a paperweight dev bundle: the plugin touches no server internals, so one
+    // jar runs on every supported version without mappings or a per-version build.
+    compileOnly(libs.paper.api)
 
     rootProject.subprojects
         .filter { it.path.startsWith(":Hooks:") }
@@ -42,6 +38,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+    testRuntimeOnly(libs.sqlite.jdbc)
 }
 
 val resourceTokens: Map<String, Any> = mapOf(
@@ -108,6 +105,18 @@ tasks.assemble {
     dependsOn(tasks.named("shadowJar"))
 }
 
+val verifyBytecode = tasks.register<VerifyBytecodeTask>("verifyBytecode") {
+    group = "verification"
+    description = "Fails if the shaded jar holds a class newer than the javaRelease bytecode level."
+    jar = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    javaRelease = libs.versions.javaRelease.map(String::toInt)
+    report = layout.buildDirectory.file("reports/verifyBytecode.txt")
+}
+
+tasks.check {
+    dependsOn(verifyBytecode)
+}
+
 val runServerJvmArgs: Provider<List<String>> = providers.gradleProperty("runServer.jvmArgs")
     .map { args -> args.split(' ').filter(String::isNotBlank) }
     .orElse(emptyList())
@@ -122,11 +131,13 @@ val runServerJavaAgentArgs: Provider<String> = providers.gradleProperty("runServ
 
 val runServerJavaVersion: Provider<Int> = providers.gradleProperty("runServer.javaVersion")
     .map(String::toInt)
-    .orElse(libs.versions.java.map(String::toInt))
+    .orElse(libs.versions.runServerJava.map(String::toInt))
 
 val runServerJavaVendor: Provider<String> = providers.gradleProperty("runServer.javaVendor")
 
 tasks.withType<RunServer>().configureEach {
+    minecraftVersion(libs.versions.minecraft.get())
+
     // Lets the dev server run on a different JDK than the compilation toolchain - useful for
     // pointing it at a JetBrains Runtime / DCEVM install for HotSwap.
     javaLauncher = javaToolchains.launcherFor {

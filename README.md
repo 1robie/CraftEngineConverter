@@ -1,7 +1,7 @@
 # CraftEngineConverter
 
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://adoptium.net/)
-[![Paper](https://img.shields.io/badge/Paper-1.21.11-green.svg)](https://papermc.io/)
+[![Paper](https://img.shields.io/badge/Paper-1.21.4%2B-green.svg)](https://papermc.io/)
 [![Folia](https://img.shields.io/badge/Folia-✓-blue.svg)](https://papermc.io/software/folia)
 [![Docs](https://img.shields.io/badge/docs-1robie.github.io-185adb.svg)](https://1robie.github.io/plugins/craftengineconverter)
 [![License](https://img.shields.io/badge/License-GPL--3.0-red.svg)](LICENSE)

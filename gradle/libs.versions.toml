@@ -5,14 +5,20 @@
 # Every version used by the build lives here and nowhere else.
 #
 [versions]
-# Toolchain / language level (was maven.compiler.release)
-java = "21"
+# The JDK that compiles the build. It has to be 25: Paper 26.x and the hook APIs built for it ship
+# Java 25 class files, which an older javac cannot read.
+javaToolchain = "25"
+# The bytecode level every jar is compiled for (`javac --release`). It stays 21 so one jar loads on
+# every supported server, from 1.21.4 (which runs on Java 21) to 26.x (which runs on Java 25).
+javaRelease = "21"
 
-# Paper. `paper` is used both for `paper-api` (non-paperweight modules) and for the
-# paperweight dev-bundle (the :Plugin module). Keep the two in sync.
-paper = "1.21.11-R0.1-SNAPSHOT"
-# Plain Minecraft version, used by the `runServer` development server.
+# The oldest Paper the plugin supports. Everything compiles against this API, so a call to
+# anything newer fails at compile time instead of with a NoSuchMethodError on an older server.
+paper = "1.21.4-R0.1-SNAPSHOT"
+# Plain Minecraft version of the `runServer` development server, and the JDK it runs on
+# (1.21.x runs on 21, 26.x needs 25).
 minecraft = "1.21.11"
+runServerJava = "21"
 
 craftengine = "26.11"
 
@@ -29,10 +35,11 @@ placeholderapi = "2.12.3"
 reflections = "0.10.2"
 sarah = "1.27"
 snakeyaml = "2.7"
+# Bundled by Paper at runtime; tests need it themselves now that they no longer run against a server jar.
+sqlite-jdbc = "3.47.1.0"
 yamllibrary = "-SNAPSHOT"
 
 # Build plugins
-paperweight = "2.0.0-beta.24"
 runPaper = "3.1.0"
 shadow = "9.6.1"
 
@@ -67,8 +74,8 @@ snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 
 [plugins]
-paperweight-userdev = { id = "io.papermc.paperweight.userdev", version.ref = "paperweight" }
 run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "runPaper" }
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

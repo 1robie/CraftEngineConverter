@@ -88,7 +88,7 @@ repositories {
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(libs.version("java").toInt())
+        languageVersion = JavaLanguageVersion.of(libs.version("javaToolchain").toInt())
     }
 }
 
@@ -100,7 +100,8 @@ configurations {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release = libs.version("java").toInt()
+    // Compiled by the JDK 25 toolchain, but for Java 21: see javaRelease in libs.versions.toml.
+    options.release = libs.version("javaRelease").toInt()
 }
 
 tasks.withType<Javadoc>().configureEach {

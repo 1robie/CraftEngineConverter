@@ -34,8 +34,10 @@ CraftEngineConverter/
 
 `./gradlew runServer` needs nothing installed:
 
-1. run-paper resolves the latest Paper build for the Minecraft version of the paperweight dev
-   bundle, so the test server can never drift away from the API the plugin compiles against.
+1. run-paper resolves the latest Paper build for `minecraft` in `libs.versions.toml` and runs it
+   on the JDK named by `runServerJava` (21 for 1.21.x; set both to a 26.x version and 25 to test
+   on 26.x). The plugin compiles against the oldest supported API (`paper`), so the same jar is
+   what runs on every version.
 2. It creates `run/` (git-ignored) and starts the server with `--nogui`.
 3. The freshly built shaded jar is handed to Paper via `-add-plugin=...`, so nothing is copied into
    a plugins directory and there is no stale-jar problem.
@@ -64,7 +66,7 @@ All configured from `gradle.properties`, or per invocation:
 | --- | --- |
 | `runServer.jvmArgs` | Full JVM argument list for the dev server |
 | `runServer.javaAgent` | Path to a `-javaagent:` jar (HotswapAgent, profiler, ...) |
-| `runServer.javaVersion` | Run the server on a different JDK than the compile toolchain |
+| `runServer.javaVersion` | Run the server on a different JDK than `runServerJava` in the catalog |
 | `runServer.javaVendor` | Toolchain vendor filter, e.g. `JETBRAINS` |
 
 ## Debugging in IntelliJ IDEA
@@ -100,11 +102,13 @@ falls back to an older JVM target and warns `Inconsistent JVM-target compatibili
 ./gradlew updateDaemonJvm --jvm-version=21
 ```
 
-The build then compiles with Java 21 (`java = "21"` in `libs.versions.toml`), independently of the
-JDK running Gradle. If no JDK 21 is installed, the foojay resolver applied in `settings.gradle.kts`
-downloads one - that path is verified: on a machine with only JDK 25, the first build provisioned
-Temurin 21 and `runServer` reported `Running Java 21 (... Temurin-21.0.8+9)`. Point IntelliJ at the
-Gradle JVM of your choice; it does not have to be 21.
+The build compiles with a **JDK 25** toolchain (`javaToolchain` in `libs.versions.toml`) but emits
+**Java 21 bytecode** (`javaRelease`, passed to `javac --release`), independently of the JDK running
+Gradle. JDK 25 is needed to read the Java 25 class files of Paper 26.x and the hook APIs built for
+it; Java 21 bytecode keeps one jar loadable on every supported server, 1.21.4 (Java 21) to 26.x
+(Java 25). `./gradlew check` runs `:Plugin:verifyBytecode`, which fails if any class in the shaded
+jar - shaded libraries included - is newer than Java 21. If a JDK is missing, the foojay resolver
+applied in `settings.gradle.kts` downloads it. Point IntelliJ at the Gradle JVM of your choice.
 
 ## HotSwap
 
@@ -219,19 +223,16 @@ The suite runs the same way: one test class at a time is the fastest feedback lo
   `testImplementation.extendsFrom(compileOnly)`.
 - Resource filtering is applied only to `paper-plugin.yml` and `translations/**/messages.yml` - the
   only resources that ever contained `${...}` tokens. The resource files themselves are unchanged.
-- Repositories live in `craftengineconverter.java-conventions`, not in `settings.gradle.kts`.
-  paperweight-userdev registers extra repositories on `:Plugin` (mache, the plugin remapper, and
-  whichever decompiler/param-mapping repos the dev bundle's metadata names). Gradle never *merges*
-  settings repositories with project repositories - one side always wins - so a settings-level block
-  would break paperweight's setup pipeline. It is still a single declaration site.
+- Repositories live in `craftengineconverter.java-conventions`, not in `settings.gradle.kts`, so
+  there is a single declaration site.
+- There is no paperweight-userdev: the plugin uses no server internals, so `:Plugin` compiles
+  against plain `paper-api` like every other module. Brigadier comes with `paper-api`. Tests that
+  need a library the server jar used to bundle (the SQLite driver) declare it as `testRuntimeOnly`.
 - `fr.robie:yamllibrary:1.0-SNAPSHOT` is published to no remote repository; it is `mvn install`ed
   into `~/.m2` by hand. Maven resolved it implicitly, Gradle cannot, so the convention plugin has a
   `mavenLocal()` entry **restricted to that one module**. Publishing yamllibrary somewhere real is
   the only thing standing between this build and a clean-machine CI run - see
   `craftengineconverter.java-conventions.gradle.kts`.
-- "Deprecated Gradle features were used in this build" comes from paperweight-userdev itself
-  (`val reobfJar by tasks.registering`), not from these scripts. Verify with
-  `./gradlew help --warning-mode all`.
 
 ## Known upstream defect: JitPack parent-POM case collision
 

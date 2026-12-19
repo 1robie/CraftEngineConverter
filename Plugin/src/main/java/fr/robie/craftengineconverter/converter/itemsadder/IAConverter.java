@@ -23,9 +23,9 @@ import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.manager.FileCacheManager;
 import fr.robie.craftengineconverter.api.progress.BukkitProgressBar;
 import fr.robie.craftengineconverter.api.utils.FileUtils;
+import fr.robie.craftengineconverter.api.utils.MinecraftVersion;
 import fr.robie.craftengineconverter.common.BlockStatesMapper;
 import fr.robie.craftengineconverter.common.PluginNameMapper;
-import fr.robie.craftengineconverter.common.enums.NmsVersion;
 import fr.robie.craftengineconverter.common.records.ImageConversion;
 import fr.robie.craftengineconverter.common.utils.CacheConversion;
 import fr.robie.craftengineconverter.common.utils.CraftEngineImageUtils;
@@ -1145,7 +1145,7 @@ public class IAConverter extends Converter {
         }
 
         String itemReferenceLowerCase = vanillaName.toLowerCase(Locale.ROOT);
-        if (itemReferenceLowerCase.equalsIgnoreCase("iron_chain") && NmsVersion.nmsVersion.isAtMost(NmsVersion.V_1_21_8)) {
+        if (itemReferenceLowerCase.equalsIgnoreCase("iron_chain") && MinecraftVersion.getCurrentVersion().isBefore(MinecraftVersion.V1_21_9)) {
             return "minecraft:chain";
         }
 
