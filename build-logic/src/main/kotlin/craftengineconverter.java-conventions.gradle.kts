@@ -98,6 +98,44 @@ configurations {
     }
 }
 
+// The same sources, compiled against the newest supported Paper instead of the oldest. The output is
+// thrown away: only whether it compiles matters. Code that needs an API from one end of the range
+// only belongs behind MinecraftVersion checks or reflection, and this task is what finds it.
+val latestPaperCompileClasspath = configurations.create("latestPaperCompileClasspath") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    // compileOnly and implementation cover api/compileOnlyApi too: extendsFrom is transitive.
+    extendsFrom(configurations.compileOnly.get(), configurations.implementation.get())
+    resolutionStrategy.force("io.papermc.paper:paper-api:${libs.version("paperLatest")}")
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_API))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.CLASSES))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+        // paper-api 26.x is published for Java 25 only, and Gradle would refuse it on a Java 21
+        // classpath. Nothing compiled here is shipped, so the check may ask for 25.
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, libs.version("javaToolchain").toInt())
+    }
+}
+
+val compileJavaAgainstLatestPaper = tasks.register<JavaCompile>("compileJavaAgainstLatestPaper") {
+    group = "verification"
+    description = "Compiles the main sources against the newest supported paper-api."
+    val main = sourceSets.main.get()
+    source = main.java
+    classpath = latestPaperCompileClasspath
+    destinationDirectory = layout.buildDirectory.dir("classes/java/latestPaper")
+    javaCompiler = javaToolchains.compilerFor {
+        languageVersion = JavaLanguageVersion.of(libs.version("javaToolchain").toInt())
+    }
+    options.annotationProcessorPath = main.annotationProcessorPath
+}
+
+tasks.named("check") {
+    dependsOn(compileJavaAgainstLatestPaper)
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     // Compiled by the JDK 25 toolchain, but for Java 21: see javaRelease in libs.versions.toml.

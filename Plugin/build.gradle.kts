@@ -1,4 +1,5 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import craftengineconverter.VerifyApiLinkageTask
 import craftengineconverter.VerifyBytecodeTask
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JvmVendorSpec
@@ -113,8 +114,27 @@ val verifyBytecode = tasks.register<VerifyBytecodeTask>("verifyBytecode") {
     report = layout.buildDirectory.file("reports/verifyBytecode.txt")
 }
 
+// The jar is compiled against the oldest supported Paper; this proves its bytecode still links
+// against the newest one (see VerifyApiLinkageTask).
+val verifyApiLinkage = tasks.register<VerifyApiLinkageTask>("verifyApiLinkage") {
+    group = "verification"
+    description = "Fails if the shaded jar calls a Paper API that the newest supported Paper changed."
+    jar = tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    apiClasspath.from(configurations.named("latestPaperCompileClasspath"))
+    apiPackages = listOf(
+        "org/bukkit/",
+        "io/papermc/paper/",
+        "com/destroystokyo/paper/",
+        "net/kyori/",
+        "com/mojang/brigadier/",
+        "net/md_5/bungee/",
+    )
+    apiLabel = libs.versions.paperLatest.map { "paper-api $it" }
+    report = layout.buildDirectory.file("reports/verifyApiLinkage.txt")
+}
+
 tasks.check {
-    dependsOn(verifyBytecode)
+    dependsOn(verifyBytecode, verifyApiLinkage)
 }
 
 val runServerJvmArgs: Provider<List<String>> = providers.gradleProperty("runServer.jvmArgs")

@@ -15,6 +15,11 @@ javaRelease = "21"
 # The oldest Paper the plugin supports. Everything compiles against this API, so a call to
 # anything newer fails at compile time instead of with a NoSuchMethodError on an older server.
 paper = "1.21.4-R0.1-SNAPSHOT"
+# The newest Paper the plugin supports. `./gradlew check` compiles every module's sources against it
+# too (compileJavaAgainstLatestPaper), so an API that 26.x removed or changed fails the build instead
+# of failing at runtime on a 26.x server. Pinned to a build: Paper warns that 26.4.+ may resolve to a
+# breaking build.
+paperLatest = "26.4.1.build.+"
 # Plain Minecraft version of the `runServer` development server, and the JDK it runs on
 # (1.21.x runs on 21, 26.x needs 25).
 minecraft = "1.21.11"

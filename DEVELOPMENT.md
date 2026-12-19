@@ -107,7 +107,23 @@ The build compiles with a **JDK 25** toolchain (`javaToolchain` in `libs.version
 Gradle. JDK 25 is needed to read the Java 25 class files of Paper 26.x and the hook APIs built for
 it; Java 21 bytecode keeps one jar loadable on every supported server, 1.21.4 (Java 21) to 26.x
 (Java 25). `./gradlew check` runs `:Plugin:verifyBytecode`, which fails if any class in the shaded
-jar - shaded libraries included - is newer than Java 21. If a JDK is missing, the foojay resolver
+jar - shaded libraries included - is newer than Java 21.
+
+The same `check` covers the other end of the supported range. Everything compiles against the
+**oldest** supported Paper (`paper`, 1.21.4), so a newer API cannot slip in. Two tasks then test
+against the **newest** (`paperLatest`, pinned to a 26.x build):
+
+- `compileJavaAgainstLatestPaper` (every module) compiles the same sources against it, and
+  throws the output away. It fails if an API the code uses was removed or changed at source level.
+- `:Plugin:verifyApiLinkage` reads the shaded jar's bytecode and resolves every Paper, Bukkit,
+  Adventure and Brigadier class, method and field reference against the newest paper-api, the way
+  the JVM links it. It catches what a source compile misses: a changed return type, a method that
+  became static, a class that became an interface. Each of those is a `NoSuchMethodError` or
+  `IncompatibleClassChangeError` on a 26.x server. It checks shaded libraries too.
+
+When either fails, guard the call with a `MinecraftVersion` check (or reflection behind one helper),
+or move it into a small version module that compiles against the newer API. Bump `paperLatest` when
+a new Paper line comes out. If a JDK is missing, the foojay resolver
 applied in `settings.gradle.kts` downloads it. Point IntelliJ at the Gradle JVM of your choice.
 
 ## HotSwap
