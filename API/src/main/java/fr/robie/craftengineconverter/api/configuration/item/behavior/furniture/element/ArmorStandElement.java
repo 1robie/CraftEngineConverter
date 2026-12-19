@@ -1,7 +1,6 @@
 package fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.element;
 
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.ItemElement;
-import fr.robie.craftengineconverter.api.utils.FloatsUtils;
 import org.bukkit.DyeColor;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,18 +9,15 @@ import java.util.Locale;
 import java.util.Map;
 
 public class ArmorStandElement extends ItemElement {
-    private final FloatsUtils scale = new FloatsUtils(3, new float[]{1, 1, 1});
+    // One number in CraftEngine: the armor stand's scale attribute, not a per-axis display scale.
+    private float scale = 1f;
     private boolean isSmall = false;
     private float yaw = 0f;
     private DyeColor glowColor = DyeColor.WHITE;
 
     public ArmorStandElement(@NotNull String item) { super(item); }
 
-    public void setScale(float x, float y, float z) {
-        this.scale.setValue(0, x);
-        this.scale.setValue(1, y);
-        this.scale.setValue(2, z);
-    }
+    public void setScale(float scale) { this.scale = scale; }
     public void setSmall(boolean small) { this.isSmall = small; }
     /** Degrees added to the furniture's own yaw. */
     public void setYaw(float yaw) { this.yaw = yaw; }
@@ -32,8 +28,8 @@ public class ArmorStandElement extends ItemElement {
         Map<String, Object> data = new HashMap<>();
         data.put("type", "armor_stand");
         super.serialize(data);
-        if (this.scale.isUpdated())
-            data.put("scale", this.scale.toString());
+        if (this.scale != 1f)
+            data.put("scale", this.scale);
         if (this.isSmall)
             data.put("small", true);
         if (this.yaw != 0f)

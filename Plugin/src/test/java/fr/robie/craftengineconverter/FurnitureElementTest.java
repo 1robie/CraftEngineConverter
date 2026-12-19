@@ -41,6 +41,13 @@ class FurnitureElementTest {
     }
 
     @Test
+    void writesAnArmorStandScaleAsOneNumber() {
+        ArmorStandElement armorStand = new ArmorStandElement("default:chair");
+        armorStand.setScale(0.5f);
+        assertEquals(0.5f, armorStand.serialize().get("scale"), "CraftEngine reads a float, not x,y,z");
+    }
+
+    @Test
     void halfATurnMirrorsXAndZButNotY() {
         InteractionHitbox hitbox = new InteractionHitbox();
         hitbox.setPosition(0.5f, 1f, 0f);
