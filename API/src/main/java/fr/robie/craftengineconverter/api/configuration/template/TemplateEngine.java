@@ -299,8 +299,9 @@ public final class TemplateEngine {
      * Recursively merges {@code source} into {@code target}.
      * <p>
      * Nested maps merge, lists concatenate, scalars replace. A {@code $$}-prefixed key forces replacement
-     * instead of merging, with one {@code $} stripped — CraftEngine's escape hatch for a template that must
-     * discard what it inherited rather than add to it.
+     * instead of merging, with both {@code $} stripped so it replaces the key it names — CraftEngine's escape
+     * hatch for a template that must discard what it inherited rather than add to it. (CraftEngine itself strips
+     * only one, leaving a {@code $}-prefixed key behind.)
      */
     @SuppressWarnings("unchecked")
     private static void deepMerge(Map<String, Object> target, Map<String, Object> source) {
