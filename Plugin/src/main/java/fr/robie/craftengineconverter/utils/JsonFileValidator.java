@@ -114,11 +114,16 @@ public class JsonFileValidator {
         }
         logMissing("model", report.missingModels);
         logMissing("texture", report.missingTextures);
+        for (Map.Entry<String, Set<String>> entry : report.undefinedVariables.entrySet()) {
+            Logger.warn("Model " + entry.getKey() + " uses texture variables nothing defines, which render as the"
+                    + " missing texture: " + String.join(", ", entry.getValue()));
+        }
 
         StringBuilder summary = new StringBuilder("Checked ")
                 .append(report.checkedReferences).append(" references in ").append(report.checkedModels).append(" models and item definitions: ")
                 .append(report.repairs.size()).append(" repaired in ").append(report.rewritten.size()).append(" files, ")
-                .append(report.missingModels.size() + report.missingTextures.size()).append(" missing");
+                .append(report.missingModels.size() + report.missingTextures.size()).append(" missing, ")
+                .append(report.undefinedVariables.size()).append(" models with undefined texture variables");
         if (vanilla != null) {
             summary.append(" (vanilla files of Minecraft ").append(vanilla.version()).append(")");
         } else if (!report.unverified.isEmpty()) {

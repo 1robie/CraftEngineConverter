@@ -13,8 +13,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -58,14 +60,20 @@ class ModelReferenceCheckerTest {
 
     /** A client jar holding the given entries, plus one file outside the kept folders. */
     private Path clientJar(String... entries) throws IOException {
+        Map<String, String> contents = new LinkedHashMap<>();
+        for (String entry : entries) contents.put(entry, "x");
+        return this.clientJar(contents);
+    }
+
+    private Path clientJar(Map<String, String> entries) throws IOException {
         Path jar = this.temp.resolve("client.jar");
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
-            List<String> all = new ArrayList<>(List.of(entries));
-            all.add("net/minecraft/client/Main.class");
-            all.add("version.json");
-            for (String entry : all) {
-                zip.putNextEntry(new ZipEntry(entry));
-                zip.write("x".getBytes(StandardCharsets.UTF_8));
+            Map<String, String> all = new LinkedHashMap<>(entries);
+            all.put("net/minecraft/client/Main.class", "x");
+            all.put("version.json", "{}");
+            for (Map.Entry<String, String> entry : all.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
             }
         }
@@ -212,6 +220,50 @@ class ModelReferenceCheckerTest {
         ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
         assertTrue(report.isClean());
         assertEquals("ns:item/ruby", this.readItem("ns", "ruby").getAsJsonObject("model").get("model").getAsString());
+    }
+
+    // ------------------------------------------------------------------ texture variables
+
+    private static final String CUBE = """
+            {"elements": [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {
+              "north": {"texture": "#side"}, "up": {"texture": "#top"}}}]}""";
+
+    @Test
+    void aFaceVariableNothingSetsIsReported() throws IOException {
+        this.texture("ns", "block/a");
+        this.model("ns", "block/a", CUBE.replace("{\"elements\"", "{\"textures\": {\"side\": \"ns:block/a\"}, \"elements\""));
+        ModelReferenceChecker.Report report = this.check(null);
+        assertEquals(Map.of("ns:block/a", Set.of("#top")), report.undefinedVariables);
+    }
+
+    @Test
+    void variablesResolveThroughParentsAndOtherVariables() throws IOException {
+        this.texture("ns", "block/a");
+        this.model("ns", "block/template", CUBE);
+        this.model("ns", "block/a", """
+                {"parent": "ns:block/template", "textures": {"all": "ns:block/a", "side": "#all", "top": "#all"}}""");
+        this.model("ns", "block/loop", """
+                {"parent": "ns:block/template", "textures": {"side": "#top", "top": "#side"}}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        // The template is left alone: block/a and block/loop fill in its variables.
+        assertEquals(Map.of("ns:block/loop", Set.of("#side", "#top")), report.undefinedVariables);
+    }
+
+    @Test
+    void vanillaParentsAreReadFromTheCache() throws IOException {
+        this.texture("ns", "block/a");
+        this.model("ns", "block/a", """
+                {"parent": "block/cube_column", "textures": {"side": "ns:block/a"}}""");
+        VanillaAssets vanilla = new VanillaAssets(this.temp.resolve("cache"), "1.21.11");
+        assertTrue(vanilla.importJar(this.clientJar(Map.of("assets/minecraft/models/block/cube_column.json", CUBE))));
+        assertEquals(Map.of("ns:block/a", Set.of("#top")), this.check(vanilla).undefinedVariables);
+    }
+
+    @Test
+    void aChainThatCannotBeReadIsNotJudged() throws IOException {
+        this.model("ns", "block/a", """
+                {"parent": "block/cube_column", "textures": {"side": "block/stone"}}""");
+        assertTrue(this.check(null).undefinedVariables.isEmpty());
     }
 
     // ------------------------------------------------------------------ repairs

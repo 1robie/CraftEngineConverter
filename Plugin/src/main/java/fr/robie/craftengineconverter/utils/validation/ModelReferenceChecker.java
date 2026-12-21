@@ -28,7 +28,8 @@ import java.util.stream.Stream;
  * Checks that every model and item definition of a converted pack points at files that exist, and repairs the
  * references it can.
  * <p>
- * Models are checked for their {@code parent} and {@code textures}; item definitions ({@code assets/<ns>/items}) for
+ * Models are checked for their {@code parent} and {@code textures}, and for faces using a texture variable nothing
+ * in their parent chain sets (see {@link TextureVariables}); item definitions ({@code assets/<ns>/items}) for
  * every model they name, however deeply it is nested in conditions, selects and range dispatches.
  * <p>
  * A reference is found when the pack has the file, when an atlas of the pack gives that name to a texture that
@@ -104,12 +105,15 @@ public final class ModelReferenceChecker {
         public final Map<String, Set<String>> missingTextures = new LinkedHashMap<>();
         /** Missing models, named as a parent or by an item definition. */
         public final Map<String, Set<String>> missingModels = new LinkedHashMap<>();
+        /** Texture variables a model's elements use that nothing in its parent chain sets, by model. */
+        public final Map<String, Set<String>> undefinedVariables = new LinkedHashMap<>();
         public final Set<String> unverified = new LinkedHashSet<>();
         public final Map<Path, String> unreadable = new LinkedHashMap<>();
         public final List<Path> rewritten = new ArrayList<>();
 
         public boolean isClean() {
-            return this.missingTextures.isEmpty() && this.missingModels.isEmpty() && this.unreadable.isEmpty();
+            return this.missingTextures.isEmpty() && this.missingModels.isEmpty() && this.undefinedVariables.isEmpty()
+                    && this.unreadable.isEmpty();
         }
     }
 
@@ -158,6 +162,8 @@ public final class ModelReferenceChecker {
                 onModelDone.run();
             }
         }
+        // After the repairs, so the chains follow the parents as they are now written.
+        report.undefinedVariables.putAll(new TextureVariables(this.packRoot, this.vanilla).undefined(models));
         return report;
     }
 

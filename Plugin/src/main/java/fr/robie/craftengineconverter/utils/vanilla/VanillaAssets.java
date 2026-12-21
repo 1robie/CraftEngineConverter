@@ -106,6 +106,15 @@ public final class VanillaAssets {
     }
 
     /**
+     * @param assetPath a path as it is inside the jar
+     * @return the cached file, or null when the client does not have it
+     */
+    @Nullable
+    public Path file(@NotNull String assetPath) {
+        return this.has(assetPath) ? this.folder.resolve(assetPath) : null;
+    }
+
+    /**
      * Makes the cache ready if it can: imports {@link #localJar()} when it is there, else downloads the client jar.
      * <b>Blocks</b> for the download, so it must run off the server thread.
      *
