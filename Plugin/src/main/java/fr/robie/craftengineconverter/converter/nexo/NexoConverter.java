@@ -847,6 +847,8 @@ public class NexoConverter extends Converter {
         progress.start();
 
         fr.robie.yamllibrary.file.YamlConfiguration convertedConfig = new fr.robie.yamllibrary.file.YamlConfiguration();
+        // Sound ids are dotted (nexo:music.something): with the default '.' separator each dot would nest a section.
+        convertedConfig.options().pathSeparator('\n');
         fr.robie.yamllibrary.ConfigurationSection soundsSection = convertedConfig.createSection("sounds");
         fr.robie.yamllibrary.ConfigurationSection jukeboxSongsSection = convertedConfig.createSection("jukebox-songs");
 
@@ -943,7 +945,13 @@ public class NexoConverter extends Converter {
         progress.stop();
     }
 
+    /** Nexo lets a sound name its file ({@code nexo:music/song.ogg}); the sound event wants it without the extension. */
+    public static String nexoSoundName(String soundName) {
+        return soundName.endsWith(".ogg") ? soundName.substring(0, soundName.length() - ".ogg".length()) : soundName;
+    }
+
     private Sound createSound(String soundName, fr.robie.yamllibrary.ConfigurationSection configurationSection) {
+        soundName = nexoSoundName(soundName);
         boolean stream = configurationSection.getBoolean("stream");
         boolean preload = configurationSection.getBoolean("preload");
         float volume = (float) configurationSection.getDouble("volume",1.0);
