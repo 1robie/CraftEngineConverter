@@ -290,8 +290,8 @@ public class Configuration {
         String progressColor = this.getOrAddString(config, path + ".progress-color", options.getProgressColor().name());
         String emptyColor = this.getOrAddString(config, path + ".empty-color", options.getEmptyColor().name());
         String percentColor = this.getOrAddString(config, path + ".percent-color", options.getPercentColor().name());
-        char progressChar = this.getOrAddString(config, path + ".progress-char", String.valueOf(options.getProgressChar())).charAt(0);
-        char emptyChar = this.getOrAddString(config, path + ".empty-char", String.valueOf(options.getEmptyChar())).charAt(0);
+        char progressChar = this.firstCharOr(this.getOrAddString(config, path + ".progress-char", String.valueOf(options.getProgressChar())), options.getProgressChar());
+        char emptyChar = this.firstCharOr(this.getOrAddString(config, path + ".empty-char", String.valueOf(options.getEmptyChar())), options.getEmptyChar());
         int barWidth = this.getOrAddInt(config, path + ".bar-width", options.getBarWidth());
         try {
             options.setProgressColor(BukkitProgressBar.ProgressColor.valueOf(progressColor.toUpperCase(Locale.ROOT)));
@@ -311,6 +311,11 @@ public class Configuration {
         options.setProgressChar(progressChar);
         options.setEmptyChar(emptyChar);
         options.setBarWidth(barWidth);
+    }
+
+    /** The first character of a configured bar character, or the current one when the file left it empty. */
+    private char firstCharOr(@Nullable String configured, char fallback) {
+        return configured == null || configured.isEmpty() ? fallback : configured.charAt(0);
     }
 
     private List<String> getAvailableColors() {
