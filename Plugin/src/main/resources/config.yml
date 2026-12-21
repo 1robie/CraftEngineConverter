@@ -17,6 +17,16 @@ armor-converter-type: COMPONENT
 # Material for items that don't name one; "auto" lets the converter choose.
 default-material: "auto"
 
+# After a conversion, every model of the converted pack is checked: the parents and textures it names must be in
+# the pack or in the vanilla client. The vanilla models and textures are taken from the client jar Mojang publishes
+# and kept in plugins/CraftEngineConverter/cache/vanilla/<version>. Without internet access, drop the client jar at
+# plugins/CraftEngineConverter/cache/vanilla/<version>.jar instead.
+vanilla-assets:
+  # Download the vanilla files from Mojang when they are not cached yet.
+  download: true
+  # The Minecraft version whose vanilla files to use. "auto" is the server's own version.
+  version: "auto"
+
 # Each block has a usage limit for a block-state. This setting controls how those limits are enforced when multiple plugins are installed:
 #  - "plugin": Each plugin gets its own separate limit. Different plugins can use the same block-states independently without affecting each other.
 #  - "global": All plugins share the same limit. Once any plugin uses up the limit for a block-state, other plugins cannot use it (prevents conflicts and duplicates).

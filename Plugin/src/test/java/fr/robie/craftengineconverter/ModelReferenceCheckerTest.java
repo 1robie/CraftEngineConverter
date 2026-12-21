@@ -1,0 +1,242 @@
+package fr.robie.craftengineconverter;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import fr.robie.craftengineconverter.utils.validation.AssetRef;
+import fr.robie.craftengineconverter.utils.validation.AtlasSprites;
+import fr.robie.craftengineconverter.utils.validation.ModelReferenceChecker;
+import fr.robie.craftengineconverter.utils.vanilla.VanillaAssets;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The model check, run against a small pack and a hand-built client jar so it needs no network.
+ */
+class ModelReferenceCheckerTest {
+
+    @TempDir
+    Path temp;
+
+    // ------------------------------------------------------------------ helpers
+
+    private Path pack() {
+        return this.temp.resolve("pack");
+    }
+
+    private void file(String path, String content) throws IOException {
+        Path file = this.pack().resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content, StandardCharsets.UTF_8);
+    }
+
+    private void model(String namespace, String modelPath, String json) throws IOException {
+        this.file("assets/" + namespace + "/models/" + modelPath + ".json", json);
+    }
+
+    private void texture(String namespace, String path) throws IOException {
+        this.file("assets/" + namespace + "/textures/" + path + ".png", "png");
+    }
+
+    private JsonObject read(String namespace, String modelPath) throws IOException {
+        return JsonParser.parseString(Files.readString(
+                this.pack().resolve("assets/" + namespace + "/models/" + modelPath + ".json"))).getAsJsonObject();
+    }
+
+    /** A client jar holding the given entries, plus one file outside the kept folders. */
+    private Path clientJar(String... entries) throws IOException {
+        Path jar = this.temp.resolve("client.jar");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
+            List<String> all = new ArrayList<>(List.of(entries));
+            all.add("net/minecraft/client/Main.class");
+            all.add("version.json");
+            for (String entry : all) {
+                zip.putNextEntry(new ZipEntry(entry));
+                zip.write("x".getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return jar;
+    }
+
+    private VanillaAssets vanilla(String... entries) throws IOException {
+        VanillaAssets vanilla = new VanillaAssets(this.temp.resolve("cache"), "1.21.11");
+        assertTrue(vanilla.importJar(this.clientJar(entries)));
+        return vanilla;
+    }
+
+    private ModelReferenceChecker.Report check(VanillaAssets vanilla) throws IOException {
+        ModelReferenceChecker checker = new ModelReferenceChecker(this.pack(), vanilla, AtlasSprites.read(this.pack().toFile()));
+        return checker.checkAll(checker.collectModels(), () -> {}, path -> {});
+    }
+
+    // ------------------------------------------------------------------ vanilla cache
+
+    @Test
+    void importKeepsOnlyTheFoldersItNeeds() throws IOException {
+        VanillaAssets vanilla = this.vanilla("assets/minecraft/textures/block/stone.png", "assets/minecraft/sounds.json");
+        assertTrue(vanilla.isReady());
+        assertTrue(vanilla.has("assets/minecraft/textures/block/stone.png"));
+        assertFalse(vanilla.has("assets/minecraft/sounds.json"));
+        assertFalse(Files.exists(vanilla.folder().resolve("net/minecraft/client/Main.class")));
+        // A new instance finds the finished cache without importing again.
+        assertTrue(new VanillaAssets(this.temp.resolve("cache"), "1.21.11").isReady());
+    }
+
+    @Test
+    void aJarWithNothingKeptIsNotACache() throws IOException {
+        VanillaAssets vanilla = new VanillaAssets(this.temp.resolve("cache"), "1.21.11");
+        assertFalse(vanilla.importJar(this.clientJar()));
+        assertFalse(vanilla.isReady());
+    }
+
+    @Test
+    void aLocalJarIsImportedWithoutDownloading() throws IOException {
+        VanillaAssets vanilla = new VanillaAssets(this.temp.resolve("cache"), "1.21.11");
+        Files.createDirectories(vanilla.localJar().getParent());
+        Files.move(this.clientJar("assets/minecraft/models/block/cube_all.json"), vanilla.localJar());
+        assertTrue(vanilla.prepare(false));
+        assertTrue(vanilla.has("assets/minecraft/models/block/cube_all.json"));
+    }
+
+    // ------------------------------------------------------------------ references
+
+    @Test
+    void referencesWithoutNamespaceAreInMinecraft() {
+        AssetRef ref = AssetRef.parse("block/stone.png", AssetRef.Kind.TEXTURE);
+        assertEquals("assets/minecraft/textures/block/stone.png", ref.assetPath());
+        assertEquals("assets/ns/models/item/sword.json", AssetRef.parse("ns:item/sword", AssetRef.Kind.MODEL).assetPath());
+        assertNull(AssetRef.parse("a:b:c", AssetRef.Kind.TEXTURE));
+    }
+
+    @Test
+    void vanillaTexturesThatAreNotMaterialsAreFound() throws IOException {
+        // The old check guessed from Material names, so these two were reported missing.
+        this.model("ns", "block/grass", """
+                {"parent": "block/cube_all", "textures": {
+                  "side": "block/grass_block_side_overlay", "bow": "minecraft:item/bow_pulling_0", "all": "#side"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla(
+                "assets/minecraft/models/block/cube_all.json",
+                "assets/minecraft/textures/block/grass_block_side_overlay.png",
+                "assets/minecraft/textures/item/bow_pulling_0.png"));
+        assertTrue(report.isClean(), () -> report.missingTextures + " " + report.missingParents);
+        assertEquals(3, report.checkedReferences);
+        assertTrue(report.rewritten.isEmpty());
+    }
+
+    @Test
+    void missingVanillaReferencesAreReportedWithTheirModels() throws IOException {
+        this.model("ns", "a", """
+                {"parent": "block/does_not_exist", "textures": {"0": "entity/does_not_exist"}}""");
+        this.model("ns", "b", """
+                {"textures": {"0": "entity/does_not_exist"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
+        assertEquals(List.of("ns:a", "ns:b"), List.copyOf(report.missingTextures.get("entity/does_not_exist")));
+        assertEquals(List.of("ns:a"), List.copyOf(report.missingParents.get("block/does_not_exist")));
+    }
+
+    @Test
+    void withoutVanillaMinecraftReferencesAreOnlyUnverified() throws IOException {
+        this.model("ns", "a", """
+                {"parent": "item/generated", "textures": {"layer0": "item/stick", "layer1": "ns:item/gone"}}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertEquals(List.of("minecraft:item/generated", "minecraft:item/stick"), List.copyOf(report.unverified));
+        assertEquals(List.of("ns:item/gone"), List.copyOf(report.missingTextures.keySet()));
+    }
+
+    @Test
+    void builtinParentsHaveNoFile() throws IOException {
+        this.model("ns", "a", """
+                {"parent": "builtin/entity"}""");
+        assertTrue(this.check(this.vanilla("assets/minecraft/textures/block/stone.png")).isClean());
+    }
+
+    @Test
+    void atlasSpritesCountAsTextures() throws IOException {
+        this.texture("ns", "real/sword");
+        this.file("assets/minecraft/atlases/blocks.json", """
+                {"sources": [{"type": "minecraft:single", "resource": "ns:real/sword", "sprite": "ns:renamed/sword"}]}""");
+        this.model("ns", "item/sword", """
+                {"textures": {"layer0": "ns:renamed/sword"}}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertTrue(report.isClean(), () -> report.missingTextures.toString());
+    }
+
+    // ------------------------------------------------------------------ repairs
+
+    @Test
+    void aTextureInTheModelsOwnNamespaceIsRepaired() throws IOException {
+        this.texture("ns", "item/sword");
+        this.model("ns", "item/sword", """
+                {"textures": {"layer0": "item/sword"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
+        assertTrue(report.isClean());
+        assertEquals("ns:item/sword", this.read("ns", "item/sword").getAsJsonObject("textures").get("layer0").getAsString());
+    }
+
+    @Test
+    void aVanillaTextureIsNotMovedIntoThePacksNamespace() throws IOException {
+        // The client reads "item/stick" as minecraft:item/stick even when the pack has its own ns:item/stick.
+        this.texture("ns", "item/stick");
+        this.model("ns", "item/a", """
+                {"textures": {"layer0": "item/stick"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/item/stick.png"));
+        assertTrue(report.repairs.isEmpty());
+    }
+
+    @Test
+    void colonAndRepeatedNamespaceMistakesAreRepaired() throws IOException {
+        this.texture("ns", "folder/texture");
+        this.texture("ns", "plain");
+        this.model("ns", "a", """
+                {"textures": {"0": "folder:texture", "1": "ns:ns/plain"}}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertTrue(report.isClean(), () -> report.missingTextures.toString());
+        JsonObject textures = this.read("ns", "a").getAsJsonObject("textures");
+        assertEquals("ns:folder/texture", textures.get("0").getAsString());
+        assertEquals("ns:plain", textures.get("1").getAsString());
+    }
+
+    @Test
+    void aMissingParentInTheOwnNamespaceIsRepaired() throws IOException {
+        this.model("ns", "item/base", "{}");
+        this.model("ns", "item/child", """
+                {"parent": "item/base"}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
+        assertTrue(report.isClean());
+        assertEquals("ns:item/base", this.read("ns", "item/child").get("parent").getAsString());
+    }
+
+    @Test
+    void repairedFilesAreWrittenAsUtf8() throws IOException {
+        this.texture("ns", "item/épée");
+        this.model("ns", "item/épée", """
+                {"textures": {"layer0": "item/épée"}, "name": "<épée>"}""");
+        this.check(null);
+        String written = Files.readString(this.pack().resolve("assets/ns/models/item/épée.json"), StandardCharsets.UTF_8);
+        assertTrue(written.contains("\"ns:item/épée\""), written);
+        assertTrue(written.contains("<épée>"), written);
+    }
+
+    @Test
+    void aBrokenModelIsReportedAndTheRestStillChecked() throws IOException {
+        this.model("ns", "broken", "{ not json");
+        this.model("ns", "fine", "{}");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertEquals(1, report.unreadable.size());
+        assertEquals(1, report.checkedModels);
+    }
+}

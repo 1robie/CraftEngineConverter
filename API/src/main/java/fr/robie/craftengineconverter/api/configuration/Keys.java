@@ -93,6 +93,12 @@ public final class Keys {
     public static final Key<Boolean> IMAGE_TAG_ENABLED = Key.bool(MAIN, "tag.itemsadder-image.enabled", true);
     public static final Key<Boolean> PLACEHOLDER_API_TAG_ENABLED = Key.bool(MAIN, "tag.placeholder-api.enabled", true);
 
+    // Vanilla files, for checking the references a converted pack makes into the client
+    public static final Key<Boolean> VANILLA_ASSETS_DOWNLOAD = Key.bool(MAIN, "vanilla-assets.download", true)
+            .doc("Download the vanilla models and textures from Mojang to check converted packs against them.");
+    public static final Key<String> VANILLA_ASSETS_VERSION = Key.string(MAIN, "vanilla-assets.version", "auto")
+            .doc("The Minecraft version whose vanilla files to use; auto is the server's version.");
+
     // ------------------------------------------------------------------ item conversion (config.yml)
 
     public static final Key<Boolean> DISABLE_DEFAULT_ITALIC = Key.bool(MAIN, "disable-default-italic", true);
