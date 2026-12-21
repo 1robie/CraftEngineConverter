@@ -132,7 +132,7 @@ class ModelReferenceCheckerTest {
                 "assets/minecraft/models/block/cube_all.json",
                 "assets/minecraft/textures/block/grass_block_side_overlay.png",
                 "assets/minecraft/textures/item/bow_pulling_0.png"));
-        assertTrue(report.isClean(), () -> report.missingTextures + " " + report.missingParents);
+        assertTrue(report.isClean(), () -> report.missingTextures + " " + report.missingModels);
         assertEquals(3, report.checkedReferences);
         assertTrue(report.rewritten.isEmpty());
     }
@@ -145,7 +145,7 @@ class ModelReferenceCheckerTest {
                 {"textures": {"0": "entity/does_not_exist"}}""");
         ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
         assertEquals(List.of("ns:a", "ns:b"), List.copyOf(report.missingTextures.get("entity/does_not_exist")));
-        assertEquals(List.of("ns:a"), List.copyOf(report.missingParents.get("block/does_not_exist")));
+        assertEquals(List.of("ns:a"), List.copyOf(report.missingModels.get("block/does_not_exist")));
     }
 
     @Test
@@ -173,6 +173,45 @@ class ModelReferenceCheckerTest {
                 {"textures": {"layer0": "ns:renamed/sword"}}""");
         ModelReferenceChecker.Report report = this.check(null);
         assertTrue(report.isClean(), () -> report.missingTextures.toString());
+    }
+
+    // ------------------------------------------------------------------ item definitions
+
+    private void item(String namespace, String path, String json) throws IOException {
+        this.file("assets/" + namespace + "/items/" + path + ".json", json);
+    }
+
+    private JsonObject readItem(String namespace, String path) throws IOException {
+        return JsonParser.parseString(Files.readString(
+                this.pack().resolve("assets/" + namespace + "/items/" + path + ".json"))).getAsJsonObject();
+    }
+
+    @Test
+    void itemDefinitionsAreCheckedThroughEveryNestedNode() throws IOException {
+        this.model("ns", "item/bow", "{}");
+        this.model("ns", "item/bow_pulling", "{}");
+        this.item("ns", "bow", """
+                {"model": {"type": "minecraft:condition", "property": "minecraft:using_item",
+                  "on_false": {"type": "minecraft:model", "model": "ns:item/bow"},
+                  "on_true": {"type": "range_dispatch", "property": "minecraft:use_duration", "entries": [
+                    {"threshold": 0.5, "model": {"type": "model", "model": "ns:item/bow_pulling"}},
+                    {"threshold": 0.9, "model": {"type": "model", "model": "ns:item/bow_gone"}}],
+                    "fallback": {"type": "minecraft:special", "base": "item/chest",
+                      "model": {"type": "minecraft:chest", "texture": "minecraft:normal"}}}}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/models/item/chest.json"));
+        assertEquals(4, report.checkedReferences);
+        assertEquals(List.of("ns:item/bow_gone"), List.copyOf(report.missingModels.keySet()));
+        assertEquals(List.of("item ns:bow"), List.copyOf(report.missingModels.get("ns:item/bow_gone")));
+    }
+
+    @Test
+    void anItemModelInTheOwnNamespaceIsRepaired() throws IOException {
+        this.model("ns", "item/ruby", "{}");
+        this.item("ns", "ruby", """
+                {"model": {"type": "minecraft:model", "model": "item/ruby"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
+        assertTrue(report.isClean());
+        assertEquals("ns:item/ruby", this.readItem("ns", "ruby").getAsJsonObject("model").get("model").getAsString());
     }
 
     // ------------------------------------------------------------------ repairs

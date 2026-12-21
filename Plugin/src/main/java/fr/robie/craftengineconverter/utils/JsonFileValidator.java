@@ -112,13 +112,13 @@ public class JsonFileValidator {
         for (Map.Entry<Path, String> entry : report.unreadable.entrySet()) {
             Logger.warn("Could not check the model " + entry.getKey() + ": " + entry.getValue());
         }
-        logMissing("parent model", report.missingParents);
+        logMissing("model", report.missingModels);
         logMissing("texture", report.missingTextures);
 
         StringBuilder summary = new StringBuilder("Checked ")
-                .append(report.checkedReferences).append(" references in ").append(report.checkedModels).append(" models: ")
+                .append(report.checkedReferences).append(" references in ").append(report.checkedModels).append(" models and item definitions: ")
                 .append(report.repairs.size()).append(" repaired in ").append(report.rewritten.size()).append(" files, ")
-                .append(report.missingParents.size() + report.missingTextures.size()).append(" missing");
+                .append(report.missingModels.size() + report.missingTextures.size()).append(" missing");
         if (vanilla != null) {
             summary.append(" (vanilla files of Minecraft ").append(vanilla.version()).append(")");
         } else if (!report.unverified.isEmpty()) {
@@ -135,7 +135,7 @@ public class JsonFileValidator {
             String listed = String.join(", ", models.stream().limit(LISTED_MODELS).toList());
             if (models.size() > LISTED_MODELS) listed += " and " + (models.size() - LISTED_MODELS) + " more";
             Logger.warn("Missing " + what + " '" + entry.getKey() + "', used by " + models.size()
-                    + (models.size() == 1 ? " model: " : " models: ") + listed);
+                    + (models.size() == 1 ? " file: " : " files: ") + listed);
         }
     }
 }

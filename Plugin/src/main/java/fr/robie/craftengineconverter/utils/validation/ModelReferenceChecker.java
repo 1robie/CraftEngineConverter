@@ -25,7 +25,11 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Checks that every model of a converted pack points at files that exist, and repairs the references it can.
+ * Checks that every model and item definition of a converted pack points at files that exist, and repairs the
+ * references it can.
+ * <p>
+ * Models are checked for their {@code parent} and {@code textures}; item definitions ({@code assets/<ns>/items}) for
+ * every model they name, however deeply it is nested in conditions, selects and range dispatches.
  * <p>
  * A reference is found when the pack has the file, when an atlas of the pack gives that name to a texture that
  * exists, or when the vanilla client has it. Only when none of those hold is a repair tried: the converters
@@ -60,10 +64,32 @@ public final class ModelReferenceChecker {
         return this.vanilla != null;
     }
 
-    /** A model file of the pack. */
-    public record ModelFile(@NotNull String namespace, @NotNull String modelPath, @NotNull Path file) {
+    /** What a checked file is. */
+    public enum Source {
+        MODEL("models"),
+        ITEM_DEFINITION("items");
+
+        private final String folder;
+
+        Source(String folder) {
+            this.folder = folder;
+        }
+    }
+
+    /**
+     * A checked file of the pack.
+     *
+     * @param modelPath the path inside the namespace's {@code models} or {@code items} folder, without extension
+     */
+    public record ModelFile(@NotNull String namespace, @NotNull String modelPath, @NotNull Path file, @NotNull Source source) {
+        public ModelFile(@NotNull String namespace, @NotNull String modelPath, @NotNull Path file) {
+            this(namespace, modelPath, file, Source.MODEL);
+        }
+
+        /** How reports name the file: {@code ns:item/sword} for a model, {@code item ns:sword} for an item definition. */
         public String id() {
-            return this.namespace + ":" + this.modelPath;
+            String id = this.namespace + ":" + this.modelPath;
+            return this.source == Source.ITEM_DEFINITION ? "item " + id : id;
         }
     }
 
@@ -76,34 +102,39 @@ public final class ModelReferenceChecker {
         public int checkedReferences;
         public final List<Repair> repairs = new ArrayList<>();
         public final Map<String, Set<String>> missingTextures = new LinkedHashMap<>();
-        public final Map<String, Set<String>> missingParents = new LinkedHashMap<>();
+        /** Missing models, named as a parent or by an item definition. */
+        public final Map<String, Set<String>> missingModels = new LinkedHashMap<>();
         public final Set<String> unverified = new LinkedHashSet<>();
         public final Map<Path, String> unreadable = new LinkedHashMap<>();
         public final List<Path> rewritten = new ArrayList<>();
 
         public boolean isClean() {
-            return this.missingTextures.isEmpty() && this.missingParents.isEmpty() && this.unreadable.isEmpty();
+            return this.missingTextures.isEmpty() && this.missingModels.isEmpty() && this.unreadable.isEmpty();
         }
     }
 
     private enum Presence { FOUND, MISSING, UNVERIFIABLE }
 
-    /** Every {@code assets/<namespace>/models/**.json}, in a stable order. */
+    /** Every {@code assets/<namespace>/models/**.json} then every {@code items/**.json}, in a stable order. */
     @NotNull
     public List<ModelFile> collectModels() throws IOException {
         List<ModelFile> models = new ArrayList<>();
         Path assets = this.packRoot.resolve("assets");
         if (!Files.isDirectory(assets)) return models;
-        try (Stream<Path> namespaces = Files.list(assets)) {
-            for (Path namespace : namespaces.filter(Files::isDirectory).sorted().toList()) {
-                Path modelsDir = namespace.resolve("models");
-                if (!Files.isDirectory(modelsDir)) continue;
-                try (Stream<Path> files = Files.walk(modelsDir)) {
+        List<Path> namespaces;
+        try (Stream<Path> stream = Files.list(assets)) {
+            namespaces = stream.filter(Files::isDirectory).sorted().toList();
+        }
+        for (Source source : Source.values()) {
+            for (Path namespace : namespaces) {
+                Path folder = namespace.resolve(source.folder);
+                if (!Files.isDirectory(folder)) continue;
+                try (Stream<Path> files = Files.walk(folder)) {
                     for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
-                        String relative = modelsDir.relativize(file).toString().replace('\\', '/');
+                        String relative = folder.relativize(file).toString().replace('\\', '/');
                         if (!relative.endsWith(".json")) continue;
                         String modelPath = relative.substring(0, relative.length() - ".json".length());
-                        models.add(new ModelFile(namespace.getFileName().toString(), modelPath, file));
+                        models.add(new ModelFile(namespace.getFileName().toString(), modelPath, file, source));
                     }
                 }
             }
@@ -144,8 +175,24 @@ public final class ModelReferenceChecker {
             return;
         }
         report.checkedModels++;
-        boolean modified = false;
+        boolean modified = model.source() == Source.ITEM_DEFINITION
+                ? this.checkItemModels(model, json, report)
+                : this.checkModel(model, json, report);
 
+        if (modified) {
+            try (Writer writer = Files.newBufferedWriter(model.file(), StandardCharsets.UTF_8)) {
+                GSON.toJson(json, writer);
+                report.rewritten.add(model.file());
+                onRewrite.accept(model.file());
+            } catch (IOException e) {
+                report.unreadable.put(model.file(), "could not be written back: " + e.getMessage());
+            }
+        }
+    }
+
+    /** Checks a model's parent and textures. @return true if a reference was repaired */
+    private boolean checkModel(ModelFile model, JsonObject json, Report report) {
+        boolean modified = false;
         JsonElement parent = json.get("parent");
         if (isString(parent)) {
             String repaired = this.checkReference(model, "parent", parent.getAsString(), AssetRef.Kind.MODEL, report);
@@ -171,15 +218,48 @@ public final class ModelReferenceChecker {
             }
         }
 
-        if (modified) {
-            try (Writer writer = Files.newBufferedWriter(model.file(), StandardCharsets.UTF_8)) {
-                GSON.toJson(json, writer);
-                report.rewritten.add(model.file());
-                onRewrite.accept(model.file());
-            } catch (IOException e) {
-                report.unreadable.put(model.file(), "could not be written back: " + e.getMessage());
+        return modified;
+    }
+
+    /**
+     * Checks every model an item definition names: the {@code model} of each {@code minecraft:model} node and the
+     * {@code base} of each {@code minecraft:special} node, wherever they sit in the tree.
+     *
+     * @return true if a reference was repaired
+     */
+    private boolean checkItemModels(ModelFile item, JsonElement element, Report report) {
+        boolean modified = false;
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                modified |= this.checkItemModels(item, child, report);
+            }
+            return modified;
+        }
+        if (!element.isJsonObject()) return false;
+
+        JsonObject object = element.getAsJsonObject();
+        JsonElement typeElement = object.get("type");
+        String type = isString(typeElement) ? typeElement.getAsString() : "";
+        if (type.startsWith(AssetRef.MINECRAFT + ":")) type = type.substring(AssetRef.MINECRAFT.length() + 1);
+        String key = switch (type) {
+            case "model" -> "model";
+            case "special" -> "base";
+            default -> null;
+        };
+        if (key != null && isString(object.get(key))) {
+            String repaired = this.checkReference(item, key, object.get(key).getAsString(), AssetRef.Kind.MODEL, report);
+            if (repaired != null) {
+                object.addProperty(key, repaired);
+                modified = true;
             }
         }
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            // The reference just checked is a string; every nested node is an object or an array.
+            if (entry.getValue().isJsonObject() || entry.getValue().isJsonArray()) {
+                modified |= this.checkItemModels(item, entry.getValue(), report);
+            }
+        }
+        return modified;
     }
 
     /** @return the repaired reference to write instead of {@code raw}, or null to leave it */
@@ -187,7 +267,7 @@ public final class ModelReferenceChecker {
     private String checkReference(ModelFile model, String key, String raw, AssetRef.Kind kind, Report report) {
         report.checkedReferences++;
         AssetRef ref = AssetRef.parse(raw, kind);
-        Map<String, Set<String>> missing = kind == AssetRef.Kind.TEXTURE ? report.missingTextures : report.missingParents;
+        Map<String, Set<String>> missing = kind == AssetRef.Kind.TEXTURE ? report.missingTextures : report.missingModels;
         if (ref == null) {
             missing.computeIfAbsent(raw, k -> new LinkedHashSet<>()).add(model.id());
             return null;
@@ -256,7 +336,7 @@ public final class ModelReferenceChecker {
         // Moved under minecraft/<own>/ by a pack that merges namespaces.
         candidates.add(ref.withLocation(AssetRef.MINECRAFT, own + "/" + path));
 
-        if (ref.kind() == AssetRef.Kind.TEXTURE) {
+        if (ref.kind() == AssetRef.Kind.TEXTURE && model.source() == Source.MODEL) {
             // The texture named after the model, next to it or at the root.
             String modelPath = model.modelPath();
             int lastSlash = modelPath.lastIndexOf('/');
