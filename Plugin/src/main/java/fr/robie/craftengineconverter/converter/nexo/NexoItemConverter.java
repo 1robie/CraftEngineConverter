@@ -1979,6 +1979,48 @@ public class NexoItemConverter extends ItemConverter {
         }
     }
 
+    /**
+     * The textures of a pack written as a list or a single string under {@code texture} (or {@code textures}), in
+     * order; empty when they are a section of named textures or absent.
+     */
+    public static List<String> nexoTextureList(ConfigurationSection packSection) {
+        for (String key : List.of("texture", "textures")) {
+            if (packSection.isConfigurationSection(key)) {
+                return List.of();
+            }
+            Object value = packSection.get(key);
+            if (value instanceof List<?> list) {
+                List<String> textures = new ArrayList<>();
+                for (Object entry : list) {
+                    if (entry != null && !entry.toString().isBlank()) textures.add(entry.toString());
+                }
+                return textures;
+            }
+            if (value != null && !value.toString().isBlank()) {
+                return List.of(value.toString());
+            }
+        }
+        return List.of();
+    }
+
+    private void buildLayeredModel(String parent, List<String> layers) {
+        GenerationConfiguration generation = new GenerationConfiguration(parent);
+        String modelPath = null;
+        for (int i = 0; i < layers.size(); i++) {
+            String texturePath = this.namespaced(layers.get(i));
+            if (!this.isValidString(texturePath)) continue;
+            generation.addTexture("layer" + i, texturePath);
+            if (modelPath == null) modelPath = texturePath;
+        }
+        if (modelPath == null) {
+            Logger.debug(Message.WARNING__CONVERTER__NEXO__MODEL__GENERATED__MISSING_TEXTURE, Placeholder.of("item", this.itemId, "parent", parent));
+            return;
+        }
+        SimpleModelConfiguration model = new SimpleModelConfiguration(modelPath);
+        model.setGeneration(generation);
+        this.craftEngineItemsConfiguration.setModelConfiguration(model);
+    }
+
     private void buildModel(ConfigurationSection packSection, String parent, String... textureKeys) {
         ConfigurationSection texturesSection = packSection.getConfigurationSection("textures");
         if (texturesSection == null) {
@@ -1986,10 +2028,15 @@ public class NexoItemConverter extends ItemConverter {
         }
 
         String singleTexture = null;
-        if (texturesSection == null && textureKeys.length == 1) {
-            singleTexture = packSection.getString("texture");
-            if (singleTexture == null) {
-                singleTexture = packSection.getString("textures");
+        if (texturesSection == null) {
+            List<String> layers = nexoTextureList(packSection);
+            if (layers.size() > 1) {
+                // Several textures given as a list are the model's layers, in order: layer0, layer1...
+                this.buildLayeredModel(parent, layers);
+                return;
+            }
+            if (textureKeys.length == 1) {
+                singleTexture = layers.isEmpty() ? null : layers.getFirst();
             }
         }
 
