@@ -185,15 +185,19 @@ public class Configuration {
                 String path = "progress-bar-options." + options.name().toLowerCase(Locale.ROOT).replace("_", "-");
                 this.loadProgressBarOption(config, options, path);
             }
+            // Collected first and applied together: a parent's start also counts its children's, so setting them one
+            // by one let whichever came last decide. See CraftEngineBlockState#applyStarts.
+            Map<CraftEngineBlockState, Integer> starts = new EnumMap<>(CraftEngineBlockState.class);
             for (CraftEngineBlockState blockStateLimit : CraftEngineBlockState.values()) {
                 String path = "block-state-limit." + blockStateLimit.name().toLowerCase(Locale.ROOT).replace("_", "-");
-                int startLimit = this.getOrAddInt(config, path + ".start-limit", blockStateLimit.getStart());
-                try {
-                    blockStateLimit.setStart(startLimit);
-                } catch (Exception e) {
+                int startLimit = this.getOrAddInt(config, path + ".start-limit", blockStateLimit.getOwnStart());
+                if (startLimit < 0) {
                     Logger.debug("Invalid start limit for " + blockStateLimit.name() + " in configuration.");
+                    continue;
                 }
+                starts.put(blockStateLimit, startLimit);
             }
+            CraftEngineBlockState.applyStarts(starts);
         }
         if (configFile == ConfigFile.WORLD) {
             ConfigurationSection worldConverterProgressBarSection =

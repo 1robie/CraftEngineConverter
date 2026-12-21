@@ -77,6 +77,8 @@ public enum CraftEngineBlockState {
     private final List<CraftEngineBlockState> equivalents = new ArrayList<>();
     private int limit;
     private int start = 0;
+    /** The offset configured for this node alone, before its children's are added to it. */
+    private int ownStart = 0;
     private CraftEngineBlockState parent = null;
     private String lastBlockState = null;
 
@@ -182,6 +184,52 @@ public enum CraftEngineBlockState {
                 this.parent.setStart(newParentStart);
             }
         }
+    }
+
+    /**
+     * The offset configured for this node itself, without what its children add to {@link #getStart()}.
+     */
+    public int getOwnStart() {
+        return this.ownStart;
+    }
+
+    /**
+     * Sets every node's configured start offset at once.
+     * <p>
+     * A parent's effective start is its own offset plus its children's, because {@link #setStart} passes a child's
+     * increase up the tree. Applied one node at a time in declaration order, a parent declared after its children
+     * (TRIPWIRE, MUSHROOM, SOLID) then overwrote what they had added with its own file value, and the children's
+     * offsets were lost. Here every start is cleared first and parents are applied before their children, so each
+     * value lands on top of the ones above it whatever the order, and a reload starts from the same place.
+     *
+     * @param starts each node's own offset; a node that is absent keeps an offset of zero
+     * @throws IllegalArgumentException if any offset is negative, before anything is changed
+     */
+    public static void applyStarts(@NotNull Map<CraftEngineBlockState, Integer> starts) {
+        for (Map.Entry<CraftEngineBlockState, Integer> entry : starts.entrySet()) {
+            if (entry.getValue() == null || entry.getValue() < 0) {
+                throw new IllegalArgumentException("Start must be >= 0 for " + entry.getKey().name());
+            }
+        }
+        for (CraftEngineBlockState state : values()) {
+            state.start = 0;
+            state.ownStart = 0;
+        }
+        List<CraftEngineBlockState> parentsFirst = new ArrayList<>(List.of(values()));
+        parentsFirst.sort(java.util.Comparator.comparingInt(CraftEngineBlockState::depth));
+        for (CraftEngineBlockState state : parentsFirst) {
+            int own = starts.getOrDefault(state, 0);
+            state.ownStart = own;
+            state.setStart(own);
+        }
+    }
+
+    private int depth() {
+        int depth = 0;
+        for (CraftEngineBlockState node = this.parent; node != null; node = node.parent) {
+            depth++;
+        }
+        return depth;
     }
 
     /**
@@ -472,5 +520,6 @@ public enum CraftEngineBlockState {
         this.lastBlockState = null;
         this.limit = 0;
         this.start = 0;
+        this.ownStart = 0;
     }
 }
