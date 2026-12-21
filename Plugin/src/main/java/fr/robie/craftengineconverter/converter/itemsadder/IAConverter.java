@@ -964,9 +964,26 @@ public class IAConverter extends Converter {
         }
 
         if (recipe != null && !this.hasUnresolvedIngredients(recipeId, fileName)) {
-            ConfigurationSection ceRecipe = recipesSection.createSection(baseRecipeId);
+            String finalRecipeId = uniqueRecipeId(recipesSection, baseRecipeId, type.name().toLowerCase(Locale.ROOT), fileName);
+            ConfigurationSection ceRecipe = recipesSection.createSection(finalRecipeId);
             recipe.serialize(ceRecipe);
         }
+    }
+
+    /**
+     * The id to save a recipe under. Every crafting type of a file shares one recipes section, and ids are
+     * lowercased, so the same id under two types, or in two cases, used to overwrite the first recipe silently.
+     */
+    static String uniqueRecipeId(ConfigurationSection recipesSection, String recipeId, String typeSuffix, String fileName) {
+        if (!recipesSection.contains(recipeId)) {
+            return recipeId;
+        }
+        String candidate = recipeId + "_" + typeSuffix;
+        for (int n = 2; recipesSection.contains(candidate); n++) {
+            candidate = recipeId + "_" + typeSuffix + "_" + n;
+        }
+        Logger.warn("Recipe id " + recipeId + " in " + fileName + " is used more than once; this one was saved as " + candidate + ".");
+        return candidate;
     }
 
     private AbstractRecipe convertCraftingTableRecipe(ConfigurationSection iaRecipe,
@@ -1053,6 +1070,7 @@ public class IAConverter extends Converter {
             }
 
             String finalRecipeId = machines.size() > 1 ? baseRecipeId + "_" + (i + 1) : baseRecipeId;
+            finalRecipeId = uniqueRecipeId(recipesSection, finalRecipeId, recipeType.name().toLowerCase(Locale.ROOT), fileName);
             cookingRecipe.serialize(recipesSection.createSection(finalRecipeId));
         }
     }
