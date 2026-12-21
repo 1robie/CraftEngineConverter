@@ -1079,13 +1079,16 @@ public class IAConverter extends Converter {
                                                        String recipeId, String fileName) {
         CookingRecipe cookingRecipe = new CookingRecipe(recipeType);
 
-        ConfigurationSection ingredientSection = iaRecipe.getConfigurationSection("ingredient");
-        if (this.isNotNull(ingredientSection)) {
-            String ingredientItem = ingredientSection.getString("item");
-            String convertedIngredient = this.convertItemReference(ingredientItem, recipeId, fileName);
-            if (this.isValidString(convertedIngredient)) {
-                cookingRecipe.setIngredient(convertedIngredient);
-            }
+        // ItemsAdder reads only ingredient.item and skips the recipe without it; saved here without an ingredient,
+        // it was a broken recipe in CraftEngine.
+        String ingredientItem = iaRecipe.getString("ingredient.item");
+        if (!this.isValidString(ingredientItem)) {
+            Logger.warn("Cooking recipe " + recipeId + " in " + fileName + " was skipped: it has no ingredient.item.");
+            return null;
+        }
+        String convertedIngredient = this.convertItemReference(ingredientItem, recipeId, fileName);
+        if (this.isValidString(convertedIngredient)) {
+            cookingRecipe.setIngredient(convertedIngredient);
         }
 
         double exp = iaRecipe.getDouble("exp", 0.0);
@@ -1125,7 +1128,9 @@ public class IAConverter extends Converter {
                 smithingRecipe.setBase(convertedBase);
             }
         } else {
+            // ItemsAdder skips a smithing recipe without a base or an addition; it was saved here regardless.
             this.logDebug(Message.WARNING__CONVERTER__IA__RECIPES__SMITHING_MISSING_BASE, Logger.LogType.WARNING, Placeholder.of("recipe", recipeId, "file", fileName));
+            return null;
         }
 
         String addition = iaRecipe.getString("addition");
@@ -1134,6 +1139,9 @@ public class IAConverter extends Converter {
             if (this.isValidString(convertedAddition)) {
                 smithingRecipe.setAddition(convertedAddition);
             }
+        } else {
+            Logger.warn("Smithing recipe " + recipeId + " in " + fileName + " was skipped: it has no addition.");
+            return null;
         }
 
         RecipeResult result = this.convertRecipeResult(iaRecipe, recipeId, fileName);
