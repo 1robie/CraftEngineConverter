@@ -13,19 +13,16 @@ public final class PluginVersion implements Comparable<PluginVersion> {
     private final int[] segments;
 
     private PluginVersion(int[] segments) {
-        this.segments = stripLeadingZeros(segments);
+        this.segments = segments;
     }
 
-    /**
-     * Strips leading zero segments: [0, 61, 2] → [61, 2].
-     * Keeps at least one segment to represent version "0".
-     */
-    private static int[] stripLeadingZeros(int[] segments) {
-        int start = 0;
-        while (start < segments.length - 1 && segments[start] == 0) {
-            start++;
+    /** The segments without trailing zeros, so 1.0 and 1.0.0 hash alike as they compare alike. */
+    private static int[] stripTrailingZeros(int[] segments) {
+        int end = segments.length;
+        while (end > 0 && segments[end - 1] == 0) {
+            end--;
         }
-        return start == 0 ? segments : Arrays.copyOfRange(segments, start, segments.length);
+        return end == segments.length ? segments : Arrays.copyOf(segments, end);
     }
 
     @NotNull
@@ -51,12 +48,13 @@ public final class PluginVersion implements Comparable<PluginVersion> {
 
     @Override
     public int compareTo(@NotNull PluginVersion other) {
+        // Segment by segment from the major one, a missing segment counting as zero: 1.0 is 1.0.0.
         int length = Math.max(this.segments.length, other.segments.length);
         for (int i = 0; i < length; i++) {
-            if (i >= this.segments.length) return -1;
-            if (i >= other.segments.length) return 1;
-            if (this.segments[i] != other.segments[i]) {
-                return Integer.compare(this.segments[i], other.segments[i]);
+            int mine = i < this.segments.length ? this.segments[i] : 0;
+            int theirs = i < other.segments.length ? other.segments[i] : 0;
+            if (mine != theirs) {
+                return Integer.compare(mine, theirs);
             }
         }
         return 0;
@@ -70,12 +68,12 @@ public final class PluginVersion implements Comparable<PluginVersion> {
     public boolean equals(Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof PluginVersion other)) return false;
-        return Arrays.equals(this.segments, other.segments);
+        return this.compareTo(other) == 0;
     }
 
     @Override
     public int hashCode() {
-        return Arrays.hashCode(this.segments);
+        return Arrays.hashCode(stripTrailingZeros(this.segments));
     }
 
     @Override
