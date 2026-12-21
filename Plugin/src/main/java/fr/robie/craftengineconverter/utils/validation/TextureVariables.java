@@ -159,7 +159,7 @@ final class TextureVariables {
     private Optional<JsonObject> load(AssetRef ref) {
         return this.models.computeIfAbsent(ref.toString(), key -> {
             Path file = this.packRoot.resolve(ref.assetPath());
-            if (!Files.isRegularFile(file)) {
+            if (!AssetRef.isExactFile(this.packRoot, ref.assetPath())) {
                 file = this.vanilla != null && AssetRef.MINECRAFT.equals(ref.namespace())
                         ? this.vanilla.file(ref.assetPath()) : null;
             }

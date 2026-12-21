@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.utils.MinecraftVersion;
+import fr.robie.craftengineconverter.utils.validation.AssetRef;
 import fr.robie.messageflow.logger.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -168,7 +169,7 @@ public final class VanillaAssets {
      */
     public boolean has(@NotNull String assetPath) {
         if (!this.ready || assetPath.contains("..")) return false;
-        return this.lookups.computeIfAbsent(assetPath, path -> Files.isRegularFile(this.folder.resolve(path)));
+        return this.lookups.computeIfAbsent(assetPath, path -> AssetRef.isExactFile(this.folder, path));
     }
 
     /**

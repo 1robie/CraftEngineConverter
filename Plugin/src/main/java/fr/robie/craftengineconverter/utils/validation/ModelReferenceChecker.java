@@ -286,6 +286,12 @@ public final class ModelReferenceChecker {
             return null;
         }
 
+        if (!ref.isValidLocation()) {
+            // Uppercase letters or spaces: the client cannot load it whatever the files are called.
+            missing.computeIfAbsent(raw, k -> new LinkedHashSet<>()).add(model.id());
+            return null;
+        }
+
         Presence presence = this.presence(ref);
         if (presence == Presence.FOUND) return null;
         if (presence == Presence.UNVERIFIABLE) {
@@ -316,9 +322,7 @@ public final class ModelReferenceChecker {
     }
 
     private boolean inPack(AssetRef ref) {
-        String assetPath = ref.assetPath();
-        if (assetPath.contains("..")) return false;
-        return this.packLookups.computeIfAbsent(assetPath, p -> Files.isRegularFile(this.packRoot.resolve(p)));
+        return this.packLookups.computeIfAbsent(ref.assetPath(), p -> AssetRef.isExactFile(this.packRoot, p));
     }
 
     private boolean inVanilla(AssetRef ref) {

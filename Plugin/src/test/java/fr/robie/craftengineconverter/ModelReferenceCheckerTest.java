@@ -180,6 +180,18 @@ class ModelReferenceCheckerTest {
     }
 
     @Test
+    void referencesMustMatchTheFileNamesCase() throws IOException {
+        // Windows and macOS would find these; the client, reading a zip, does not.
+        this.texture("ns", "item/sword");
+        this.texture("ns", "item/Shield");
+        this.model("ns", "a", """
+                {"textures": {"0": "ns:item/Sword", "1": "ns:item/shield", "2": "ns:item/sword"}}""");
+        ModelReferenceChecker.Report report = this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
+        assertEquals(Set.of("ns:item/Sword", "ns:item/shield"), report.missingTextures.keySet());
+        assertTrue(report.repairs.isEmpty(), () -> report.repairs.toString());
+    }
+
+    @Test
     void builtinParentsHaveNoFile() throws IOException {
         this.model("ns", "a", """
                 {"parent": "builtin/entity"}""");
@@ -365,12 +377,13 @@ class ModelReferenceCheckerTest {
 
     @Test
     void repairedFilesAreWrittenAsUtf8() throws IOException {
-        this.texture("ns", "item/épée");
-        this.model("ns", "item/épée", """
-                {"textures": {"layer0": "item/épée"}, "name": "<épée>"}""");
+        // A resource location cannot hold "é", but the rest of the file can, and must survive the rewrite.
+        this.texture("ns", "item/epee");
+        this.model("ns", "item/epee", """
+                {"textures": {"layer0": "item/epee"}, "name": "<épée>"}""");
         this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
-        String written = Files.readString(this.pack().resolve("assets/ns/models/item/épée.json"), StandardCharsets.UTF_8);
-        assertTrue(written.contains("\"ns:item/épée\""), written);
+        String written = Files.readString(this.pack().resolve("assets/ns/models/item/epee.json"), StandardCharsets.UTF_8);
+        assertTrue(written.contains("\"ns:item/epee\""), written);
         assertTrue(written.contains("<épée>"), written);
     }
 
