@@ -107,12 +107,15 @@ public final class ModelReferenceChecker {
         public final Map<String, Set<String>> missingModels = new LinkedHashMap<>();
         /** Texture variables a model's elements use that nothing in its parent chain sets, by model. */
         public final Map<String, Set<String>> undefinedVariables = new LinkedHashMap<>();
+        /** Models with faces Blockbench exported without a texture ({@code #missing}). */
+        public final Set<String> untexturedFaces = new LinkedHashSet<>();
         public final Set<String> unverified = new LinkedHashSet<>();
         public final Map<Path, String> unreadable = new LinkedHashMap<>();
         public final List<Path> rewritten = new ArrayList<>();
 
         public boolean isClean() {
             return this.missingTextures.isEmpty() && this.missingModels.isEmpty() && this.undefinedVariables.isEmpty()
+                    && this.untexturedFaces.isEmpty()
                     && this.unreadable.isEmpty();
         }
     }
@@ -163,7 +166,11 @@ public final class ModelReferenceChecker {
             }
         }
         // After the repairs, so the chains follow the parents as they are now written.
-        report.undefinedVariables.putAll(new TextureVariables(this.packRoot, this.vanilla).undefined(models));
+        for (Map.Entry<String, Set<String>> entry : new TextureVariables(this.packRoot, this.vanilla).undefined(models).entrySet()) {
+            Set<String> variables = new LinkedHashSet<>(entry.getValue());
+            if (variables.remove(TextureVariables.BLOCKBENCH_UNTEXTURED)) report.untexturedFaces.add(entry.getKey());
+            if (!variables.isEmpty()) report.undefinedVariables.put(entry.getKey(), variables);
+        }
         return report;
     }
 

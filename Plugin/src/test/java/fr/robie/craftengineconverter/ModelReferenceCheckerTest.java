@@ -286,6 +286,20 @@ class ModelReferenceCheckerTest {
     }
 
     @Test
+    void blockbenchUntexturedFacesAreReportedApart() throws IOException {
+        this.texture("ns", "block/a");
+        this.model("ns", "block/leaves", """
+                {"textures": {"0": "ns:block/a"}, "elements": [{"faces": {
+                  "north": {"texture": "#0"}, "south": {"texture": "#missing"}, "up": {"texture": "#top"}}}]}""");
+        this.model("ns", "block/bush", """
+                {"textures": {"0": "ns:block/a"}, "elements": [{"faces": {"north": {"texture": "#missing"}}}]}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertEquals(List.of("ns:block/bush", "ns:block/leaves"), List.copyOf(report.untexturedFaces));
+        // An ordinary undefined variable in the same model is still reported as one.
+        assertEquals(Map.of("ns:block/leaves", Set.of("#top")), report.undefinedVariables);
+    }
+
+    @Test
     void aChainThatCannotBeReadIsNotJudged() throws IOException {
         this.model("ns", "block/a", """
                 {"parent": "block/cube_column", "textures": {"side": "block/stone"}}""");

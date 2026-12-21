@@ -34,6 +34,12 @@ import java.util.Set;
  */
 final class TextureVariables {
 
+    /**
+     * What Blockbench writes for a face left without a texture. The client draws such a face with the missing
+     * texture; the fix is to texture or delete the face in Blockbench, not to define a variable named {@code missing}.
+     */
+    static final String BLOCKBENCH_UNTEXTURED = "#missing";
+
     /** Deeper than any real chain; stops a parent loop. */
     private static final int MAX_DEPTH = 32;
 

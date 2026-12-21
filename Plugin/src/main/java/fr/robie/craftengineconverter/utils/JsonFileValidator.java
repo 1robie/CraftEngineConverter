@@ -104,11 +104,18 @@ public class JsonFileValidator {
                     + " texture variables: " + String.join(", ", entry.getValue()));
         }
 
+        if (!report.untexturedFaces.isEmpty()) {
+            Logger.warn(report.untexturedFaces.size() + (report.untexturedFaces.size() == 1 ? " model has" : " models have")
+                    + " faces left without a texture in Blockbench (#missing), drawn with the missing texture; texture or"
+                    + " delete those faces: " + listed(report.untexturedFaces));
+        }
+
         StringBuilder summary = new StringBuilder("Checked ")
                 .append(report.checkedReferences).append(" references in ").append(report.checkedModels).append(" models and item definitions: ")
                 .append(report.repairs.size()).append(" repaired in ").append(report.rewritten.size()).append(" files, ")
                 .append(report.missingModels.size() + report.missingTextures.size()).append(" missing, ")
-                .append(report.undefinedVariables.size()).append(" models with undefined texture variables");
+                .append(report.undefinedVariables.size() + report.untexturedFaces.size())
+                .append(" models with faces drawn as the missing texture");
         if (vanilla != null) {
             summary.append(" (vanilla files of Minecraft ").append(vanilla.version()).append(")");
         } else if (!report.unverified.isEmpty()) {
@@ -122,10 +129,13 @@ public class JsonFileValidator {
     private static void logMissing(@NotNull String what, @NotNull Map<String, Set<String>> missing) {
         for (Map.Entry<String, Set<String>> entry : missing.entrySet()) {
             Set<String> models = entry.getValue();
-            String listed = String.join(", ", models.stream().limit(LISTED_MODELS).toList());
-            if (models.size() > LISTED_MODELS) listed += " and " + (models.size() - LISTED_MODELS) + " more";
             Logger.warn("Missing " + what + " '" + entry.getKey() + "', used by " + models.size()
-                    + (models.size() == 1 ? " file: " : " files: ") + listed);
+                    + (models.size() == 1 ? " file: " : " files: ") + listed(models));
         }
+    }
+
+    private static String listed(Set<String> names) {
+        String listed = String.join(", ", names.stream().limit(LISTED_MODELS).toList());
+        return names.size() > LISTED_MODELS ? listed + " and " + (names.size() - LISTED_MODELS) + " more" : listed;
     }
 }
