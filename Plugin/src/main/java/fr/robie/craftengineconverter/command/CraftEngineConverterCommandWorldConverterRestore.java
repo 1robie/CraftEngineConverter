@@ -49,36 +49,48 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         this.addFlag("confirm");
     }
 
+    /** What restoring one block did. */
+    private enum BlockRestore {
+        /** The original block is back. */
+        RESTORED,
+        /** The converted block is no longer there, so there is nothing to restore; the record is done with. */
+        GONE,
+        /** The original block could not be rebuilt; the converted block is left and the record kept for a retry. */
+        FAILED
+    }
+
     /**
-     * Restores a block to its original state.
+     * Restores a block to its original state, if the CraftEngine block the conversion placed is still there.
+     * <p>
+     * A conversion always places a CraftEngine block. When something else is there now, a player mined or replaced
+     * it since; putting the original block back would hand out a second copy of it, or overwrite their build.
      *
      * @param location The location of the block
      * @param history  The block history containing the original block data
      */
-    private void restoreBlock(Location location, BlockHistory history) {
+    private BlockRestore restoreBlock(Location location, BlockHistory history) {
         Block block = location.getBlock();
-
-        if (CraftEngineBlocks.isCustomBlock(block)) {
-            CraftEngineBlocks.remove(block);
-
+        if (!CraftEngineBlocks.isCustomBlock(block)) {
+            return BlockRestore.GONE;
         }
 
+        org.bukkit.block.data.BlockData blockData;
         try {
-            org.bukkit.block.data.BlockData blockData = Bukkit.createBlockData(history.getOriginalBlock());
-            block.setBlockData(blockData, false);
+            blockData = Bukkit.createBlockData(history.getOriginalBlock());
         } catch (Exception e) {
             Logger.error("Failed to parse block data: " + history.getOriginalBlock(), e);
-            try {
-                String materialName = history.getOriginalBlock().split("\\[")[0];
-                Material material = Material.matchMaterial(materialName);
-                if (material != null) {
-                    block.setType(material, false);
-                }
-            } catch (Exception ex) {
-                Logger.error("Failed to restore block, setting to AIR", ex);
-                block.setType(Material.AIR, false);
+            Material material = Material.matchMaterial(history.getOriginalBlock().split("\\[")[0]);
+            if (material == null || !material.isBlock()) {
+                Logger.error("Cannot restore the block at " + location + ": '" + history.getOriginalBlock()
+                        + "' is not a block; the converted block is left in place");
+                return BlockRestore.FAILED;
             }
+            blockData = material.createBlockData();
         }
+
+        CraftEngineBlocks.remove(block);
+        block.setBlockData(blockData, false);
+        return BlockRestore.RESTORED;
     }
 
     @Override
@@ -182,12 +194,17 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                 Location location = new Location(world, history.getBlockX(), history.getBlockY(), history.getBlockZ());
                 tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
                     try {
-                        this.restoreBlock(location, history);
+                        BlockRestore result = this.restoreBlock(location, history);
+                        if (result == BlockRestore.FAILED) {
+                            return;
+                        }
                         serverProfile.forgetBlock(history);
                         if (history.getId() != null) {
                             restoredIds.add(history.getId());
                         }
-                        progress.restoredBlocks().incrementAndGet();
+                        if (result == BlockRestore.RESTORED) {
+                            progress.restoredBlocks().incrementAndGet();
+                        }
                     } catch (Exception e) {
                         Logger.error("Failed to restore block at " + location, e);
                     }
