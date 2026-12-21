@@ -58,8 +58,9 @@ public class DataBaseManager implements StorageManager {
         this.caches.put(EntityHistory.class, new TypedCache<>(EntityHistory.class,
                 batch -> this.requestHelper.insertMultiple("world_entity_converter_historical", EntityHistory.class, batch),
                 MAX_BATCH_SIZE,
-                // Location alone is not unique: two entities at the same spot would overwrite each other's row.
-                history -> history.getLocationString() + "#" + history.getNbt().hashCode()
+                // Location alone is not unique: two entities at the same spot would overwrite each other's row. The
+                // whole NBT rather than its hash, which two different entities can share.
+                history -> history.getLocationString() + "#" + history.getNbt()
         ));
 
     }
