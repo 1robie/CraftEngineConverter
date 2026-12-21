@@ -62,6 +62,8 @@ command:
     start: "§aStarting world conversion for §e%chunks%§a chunks..."
     complete: "§aWorld conversion completed! Processed §e%chunks%§a chunks with §e%blocks%§a blocks and §e%furniture%§a furnitures converted in §c%time%§a."
     already-running: "§cA world conversion is already running. Use --force to cancel the current conversion and start a new one."
+    disabled: "§cThe world converter is disabled, so nothing would be converted. Set §eenable: true§c in §eworld-converter.yml§c and restart the server."
+    furniture-off: "§e%plugin% furniture will not be converted: §6enable-chunk-load-conversion§e is false in §6%file%§e. Blocks are still converted."
     force-stopping: "§eForce flag detected. Stopping ongoing world conversion..."
     clear-cached-chunks:
       description: Clears the processed chunks cache for world converter.

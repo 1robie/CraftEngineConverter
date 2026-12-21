@@ -4,7 +4,9 @@ import fr.robie.craftengineconverter.common.stats.ConversionStatistics;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
 import net.momirealms.craftengine.core.util.Key;
+import net.momirealms.craftengine.core.entity.furniture.FurnitureDefinition;
 import org.bukkit.Location;
+import org.jetbrains.annotations.Nullable;
 
 public class CraftEnginePlacementTracker {
     private final ConversionStatistics blocks = new ConversionStatistics();
@@ -19,7 +21,18 @@ public class CraftEnginePlacementTracker {
     }
 
     public void placeFurniture(String itemId, Location location) {
-        if (CraftEngineFurniture.place(location, Key.of(itemId)) != null) {
+        this.placeFurniture(itemId, location, null);
+    }
+
+    /** Places furniture in the given variant, or in any of its variants when {@code variant} is null or unknown. */
+    public void placeFurniture(String itemId, Location location, @Nullable String variant) {
+        FurnitureDefinition definition = CraftEngineFurniture.byId(Key.of(itemId));
+        if (definition == null) {
+            this.furniture.incrementFailed();
+            return;
+        }
+        String variantName = variant != null && definition.variants().containsKey(variant) ? variant : definition.anyVariantName();
+        if (CraftEngineFurniture.place(location, definition, variantName, false) != null) {
             this.furniture.incrementConverted();
         } else {
             this.furniture.incrementFailed();

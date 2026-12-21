@@ -287,6 +287,11 @@ public class WorldConverterManager implements Listener {
         return CompletableFuture.allOf(schedulingFutures.toArray(new CompletableFuture[0]));
     }
 
+    /** The plugins a world converter is registered for; none when world-converter.yml disables the feature. */
+    public List<Plugins> getActivePlugins() {
+        return this.converters.stream().map(WorldConverter::getPlugin).toList();
+    }
+
     public void registerConverter(WorldConverter converter) {
         this.converters.add(converter);
     }

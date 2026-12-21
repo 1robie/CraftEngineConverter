@@ -68,6 +68,8 @@ public enum Message implements fr.robie.messageflow.model.Message {
     COMMAND__WORLD_CONVERTER__START("command.world-converter.start", "§aStarting world conversion for §e%chunks%§a chunks..."),
     COMMAND__WORLD_CONVERTER__COMPLETE("command.world-converter.complete", "§aWorld conversion completed! Processed §e%chunks%§a chunks with §e%blocks%§a blocks and §e%furniture%§a furnitures converted in §c%time%§a."),
     COMMAND__WORLD_CONVERTER__ALREADY_RUNNING("command.world-converter.already-running", "§cA world conversion is already running. Use --force to cancel the current conversion and start a new one."),
+    COMMAND__WORLD_CONVERTER__DISABLED("command.world-converter.disabled", "§cThe world converter is disabled, so nothing would be converted. Set §eenable: true§c in §eworld-converter.yml§c and restart the server."),
+    COMMAND__WORLD_CONVERTER__FURNITURE_OFF("command.world-converter.furniture-off", "§e%plugin% furniture will not be converted: §6enable-chunk-load-conversion§e is false in §6%file%§e. Blocks are still converted."),
     COMMAND__WORLD_CONVERTER__FORCE_STOPPING("command.world-converter.force-stopping", "§eForce flag detected. Stopping ongoing world conversion..."),
 
     COMMAND__WORLD_CONVERTER__CLEAR_CACHED_CHUNKS__DESCRIPTION("command.world-converter.clear-cached-chunks.description", "Clears the processed chunks cache for world converter."),

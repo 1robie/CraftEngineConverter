@@ -3,6 +3,9 @@ package fr.robie.craftengineconverter.command;
 import fr.robie.craftengineconverter.CraftEngineConverter;
 import fr.robie.craftengineconverter.api.builder.TimerBuilder;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
+import fr.robie.craftengineconverter.api.configuration.Key;
+import fr.robie.craftengineconverter.api.configuration.Keys;
+import fr.robie.craftengineconverter.api.enums.Plugins;
 import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.progress.BukkitProgressBar;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
@@ -43,6 +46,28 @@ public class CraftEngineConverterCommandWorldConverterStart extends SubCommand<C
         boolean forceConversion = commandDispatch.hasFlag("force");
 
         CommandSender sender = commandDispatch.getSender();
+        // The converters are registered at startup only when world-converter.yml enables the feature; without one
+        // every chunk is scanned for nothing and the run reports 0 converted as if it had worked.
+        List<Plugins> activePlugins = worldConverterManager.getActivePlugins();
+        if (activePlugins.isEmpty()) {
+            this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__DISABLED, sender);
+            return CommandResultType.SUCCESS;
+        }
+        // Each plugin's furniture is converted only with its chunk-load conversion on; blocks are converted anyway.
+        for (Plugins activePlugin : activePlugins) {
+            Key<Boolean> furnitureKey = switch (activePlugin) {
+                case ITEMS_ADDER -> Keys.ITEMS_ADDER_CHUNK_LOAD_CONVERSION;
+                case NEXO -> Keys.NEXO_CHUNK_LOAD_CONVERSION;
+                default -> null;
+            };
+            if (furnitureKey != null && !Configuration.get(furnitureKey)) {
+                this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__FURNITURE_OFF, sender,
+                        Placeholder.builder()
+                                .register("plugin", activePlugin == Plugins.NEXO ? "Nexo" : "ItemsAdder")
+                                .register("file", activePlugin == Plugins.NEXO ? "nexo.yml" : "itemsadder.yml")
+                                .build());
+            }
+        }
         if (this.currentConversion != null && !this.currentConversion.isDone() && !forceConversion) {
             this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__ALREADY_RUNNING, sender);
             return CommandResultType.SUCCESS;

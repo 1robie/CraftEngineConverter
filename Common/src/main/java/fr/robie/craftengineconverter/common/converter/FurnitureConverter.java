@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import fr.robie.craftengineconverter.api.enums.Plugins;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
+import fr.robie.craftengineconverter.common.records.FurniturePlacementTarget;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Location;
@@ -53,8 +54,11 @@ public abstract class FurnitureConverter extends ObjectConverter {
             // the probe happens half a block above adjacentLoc - so the furniture is still converted, just without
             // the snapshot that would let it be restored.
             String entityNBT = furnitureEntityAt == null ? null : furnitureEntityAt.getAsString();
+            // Worked out before the entity goes away: where it stood and how it faced decide the replacement's.
+            FurniturePlacementTarget target = this.placementFor(newName, furnitureEntityAt, adjacentLoc);
+            Location entityLocation = furnitureEntityAt == null ? null : furnitureEntityAt.getLocation();
             if (this.removeFurnitureAt(adjacentLoc)) {
-                this.placeFurniture(newName, adjacentLoc, entityNBT);
+                this.placeFurniture(newName, target, entityLocation, entityNBT);
                 counter.increment();
                 this.executeFurnitureConversion(adjacentLoc, processed, counter);
             }
@@ -100,14 +104,28 @@ public abstract class FurnitureConverter extends ObjectConverter {
 
     public abstract boolean removeFurnitureAt(Location location);
 
+    /**
+     * Where the furniture replacing {@code entity} goes, in which variant. By default half a block below
+     * {@code fallback}, facing as the location does, in any variant; a hook that knows how its plugin places furniture
+     * overrides this.
+     *
+     * @param entity   the entity being replaced, still in the world, or null when none was found
+     * @param fallback half a block below the entity, or below the probe point when there is no entity
+     */
+    protected FurniturePlacementTarget placementFor(String newName, @Nullable Entity entity, Location fallback) {
+        return new FurniturePlacementTarget(fallback, null);
+    }
+
     public void placeFurniture(String itemId, Location location, @Nullable String entityNBT) {
-        this.plugin.getPlacementTracker().placeFurniture(itemId, location);
-        if (entityNBT == null) {
+        // Callers place furniture half a block below the entity it replaces; history stores where the entity was.
+        this.placeFurniture(itemId, new FurniturePlacementTarget(location, null), location.clone().add(0, 0.5, 0), entityNBT);
+    }
+
+    public void placeFurniture(String itemId, FurniturePlacementTarget target, @Nullable Location entityLocation, @Nullable String entityNBT) {
+        this.plugin.getPlacementTracker().placeFurniture(itemId, target.location(), target.variant());
+        if (entityNBT == null || entityLocation == null) {
             return;
         }
-
-        // Callers place furniture half a block below the entity it replaces; history stores where the entity was.
-        Location entityLocation = location.clone().add(0, 0.5, 0);
         this.serverProfile.addEntityHistory(
                 new EntityHistory(null, new Gson().toJson(entityLocation.serialize()), entityNBT, false));
     }

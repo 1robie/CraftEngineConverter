@@ -62,6 +62,8 @@ command:
     start: "§aDébut de la conversion du monde pour §e%chunks%§a chunks..."
     complete: "§aConversion du monde terminée ! §e%chunks%§a chunks avec §e%blocks%§a blocs et §e%furniture%§a meubles convertis en §c%time%§a."
     already-running: "§cUne conversion du monde est déjà en cours. Utilisez --force pour annuler la conversion actuelle et en démarrer une nouvelle."
+    disabled: "§cLe convertisseur de monde est désactivé, rien ne serait converti. Mettez §eenable: true§c dans §eworld-converter.yml§c et redémarrez le serveur."
+    furniture-off: "§eLes meubles %plugin% ne seront pas convertis : §6enable-chunk-load-conversion§e est à false dans §6%file%§e. Les blocs sont quand même convertis."
     force-stopping: "§eOption --force détectée. Arrêt de la conversion du monde en cours..."
     clear-cached-chunks:
       description: Efface le cache des chunks traités pour le convertisseur de monde.

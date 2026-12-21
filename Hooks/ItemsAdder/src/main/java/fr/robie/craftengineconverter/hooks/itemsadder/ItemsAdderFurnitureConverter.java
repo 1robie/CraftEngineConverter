@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.hooks.itemsadder;
 
+import fr.robie.craftengineconverter.common.records.FurniturePlacementTarget;
 import dev.lone.itemsadder.api.CustomFurniture;
 import dev.lone.itemsadder.api.Events.FurnitureInteractEvent;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
@@ -39,10 +40,16 @@ public class ItemsAdderFurnitureConverter extends FurnitureConverter implements 
         // Both have to be read before the entity goes away: the snapshot is what makes the conversion restorable.
         Location location = bukkitEntity.getLocation();
         String entityNBT = bukkitEntity.getAsString();
+        FurniturePlacementTarget target = ItemsAdderFurniturePlacement.of(bukkitEntity, newName);
         CustomFurniture.remove(bukkitEntity, false);
-        this.placeFurniture(newName, location.clone().add(0, -0.5, 0), entityNBT);
+        this.placeFurniture(newName, target, location, entityNBT);
         event.setCancelled(true);
         this.propagateFrom(location);
+    }
+
+    @Override
+    protected FurniturePlacementTarget placementFor(String newName, @Nullable Entity entity, Location fallback) {
+        return entity == null ? super.placementFor(newName, null, fallback) : ItemsAdderFurniturePlacement.of(entity, newName);
     }
 
     @Override

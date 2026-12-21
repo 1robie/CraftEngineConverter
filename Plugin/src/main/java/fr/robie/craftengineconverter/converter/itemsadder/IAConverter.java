@@ -58,8 +58,27 @@ public class IAConverter extends Converter {
             new CacheConversion("custom_fires_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIAFireState(name, v))
     );
 
+    private volatile Boolean keepsLegacyFurnitureEntities;
+
     public IAConverter(CraftEngineConverter plugin) {
         super(plugin, "ItemsAdder", Plugins.ITEMS_ADDER);
+    }
+
+    /**
+     * Whether ItemsAdder still spawns armor stand and item frame furniture as those entities. Only with
+     * {@code entities.furniture.auto_convert_to_item_display} does it migrate them to item displays; the setting is
+     * off by default, and a real item frame faces its item differently from the display the migration makes.
+     */
+    public boolean keepsLegacyFurnitureEntities() {
+        Boolean cached = this.keepsLegacyFurnitureEntities;
+        if (cached == null) {
+            File config = new File("plugins/" + this.converterName + "/config.yml");
+            boolean autoConvert = config.isFile()
+                    && YamlConfiguration.loadConfiguration(config).getBoolean("entities.furniture.auto_convert_to_item_display", false);
+            cached = !autoConvert;
+            this.keepsLegacyFurnitureEntities = cached;
+        }
+        return cached;
     }
 
     @Override

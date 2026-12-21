@@ -8,7 +8,7 @@ import fr.robie.craftengineconverter.common.CraftEnginePlacementTracker;
 import fr.robie.craftengineconverter.common.PluginNameMapper;
 import fr.robie.craftengineconverter.common.converter.FurnitureConverter;
 import fr.robie.craftengineconverter.common.converter.WorldConverter;
-import org.bukkit.Location;
+import fr.robie.craftengineconverter.common.records.FurniturePlacementTarget;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -36,10 +36,9 @@ public class ItemsAdderWorldConverter implements WorldConverter {
                     if (newName == null || !FurnitureConverter.isRegisteredStatic(newName)) {
                         return false;
                     }
-                    Location location = entity.getLocation();
+                    FurniturePlacementTarget target = ItemsAdderFurniturePlacement.of(entity, newName);
                     entity.remove();
-                    // CraftEngine furniture is placed half a block below the entity it stands in for, as everywhere else.
-                    this.placementTracker.placeFurniture(newName, location.clone().add(0, -0.5, 0));
+                    this.placementTracker.placeFurniture(newName, target.location(), target.variant());
                     return true;
                 }
             }

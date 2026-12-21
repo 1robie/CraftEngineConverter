@@ -61,6 +61,8 @@ command:
     start: "§aWelt-Konvertierung für §e%chunks%§a Chunks gestartet..."
     complete: "§aWelt-Konvertierung fertig! §e%chunks%§a Chunks mit §e%blocks%§a Blöcken in §c%time%§a durchgejagt."
     already-running: "§cDie Welt-Konvertierung läuft schon. Mit --force kannst du sie neu starten."
+    disabled: "§cDer Welt-Konverter ist deaktiviert, es würde nichts konvertiert. Setz §eenable: true§c in §eworld-converter.yml§c und starte den Server neu."
+    furniture-off: "§e%plugin%-Möbel werden nicht konvertiert: §6enable-chunk-load-conversion§e ist in §6%file%§e auf false. Blöcke werden trotzdem konvertiert."
     force-stopping: "§eForce detected. Breche laufende Welt-Konvertierung ab..."
     clear-cached-chunks:
       description: Leert den Cache der bearbeiteten Chunks.

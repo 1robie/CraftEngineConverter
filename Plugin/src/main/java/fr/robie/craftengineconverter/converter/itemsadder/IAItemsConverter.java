@@ -1546,7 +1546,8 @@ public class IAItemsConverter extends ItemConverter {
                     case "furniture_sit" -> {
                         // sit_height is read by convertFurniture; anything else under it is not converted.
                         ConfigurationSection sitSection = behavioursSection.getConfigurationSection("furniture_sit");
-                        this.reportUnhandledKeys("behaviours.furniture_sit", sitSection, Set.of("sit_height"));
+                        this.reportUnhandledKeys("behaviours.furniture_sit", sitSection,
+                                Set.of("sit_height", "sit_all_solid_blocks"));
                     }
                     case "block" -> {
                         // Converted with the item's model, as specific_properties.block is.
@@ -1596,6 +1597,7 @@ public class IAItemsConverter extends ItemConverter {
     private void convertFurniture(ConfigurationSection furnitureSection, ConfigurationSection behavioursSection) {
         // ItemsAdder's default furniture entity is an armor stand.
         IAEntityTypes entityType = IAEntityTypes.ARMOR_STAND;
+        boolean glowFrame = "GLOW_ITEM_FRAME".equalsIgnoreCase(furnitureSection.getString("entity", ""));
         try {
             String entity = furnitureSection.getString("entity", "ARMOR_STAND").toUpperCase(Locale.ROOT);
             // A glow item frame renders like an item frame.
@@ -1640,15 +1642,32 @@ public class IAItemsConverter extends ItemConverter {
         }
 
         // --- Display properties ---
-        // ItemsAdder 4 migrates every armor stand and item frame furniture to an item display
-        // ("furniture_to_item_display"): adjust_legacy_model takes the old entity's preset, small picks the small
-        // armor stand one, and hitbox.width_offset changes sign. This converts what that migration produces.
+        // Armor stand and item frame furniture is drawn with an item display taking the old entity's preset, as
+        // ItemsAdder 4's "furniture_to_item_display" migration does: adjust_legacy_model names the preset, small
+        // picks the small armor stand one. ItemsAdder only migrates with auto_convert_to_item_display, off by
+        // default; otherwise it still spawns the real entity, and a real item frame faces its item differently.
         String legacyModel = null;
-        boolean migrated = entityType != IAEntityTypes.ITEM_DISPLAY;
-        if (migrated) {
+        boolean legacyEntity = entityType != IAEntityTypes.ITEM_DISPLAY;
+        boolean realEntities = !(this.getConverter() instanceof IAConverter iaConverter) || iaConverter.keepsLegacyFurnitureEntities();
+        boolean realItemFrame = legacyEntity && realEntities && entityType == IAEntityTypes.ITEM_FRAME;
+        if (legacyEntity) {
             legacyModel = entityType == IAEntityTypes.ITEM_FRAME ? "item_frame" : small ? "small_armor_stand" : "armor_stand";
         }
-        double widthOffset = furnitureSection.getDouble("hitbox.width_offset", 0.0) * (migrated ? -1 : 1);
+        double rawWidthOffset = furnitureSection.getDouble("hitbox.width_offset", 0.0);
+        // The migration turns hitbox.width_offset round. A real armor stand's hitbox still takes it as written; a
+        // real item frame's hitbox comes out where the migrated one does (see the placement loop).
+        boolean armorStandStaysReal = legacyEntity && realEntities && entityType != IAEntityTypes.ITEM_FRAME;
+        // Checked in game: a real armor stand takes width_offset as written, an item frame and an item display
+        // (fairysky:bench and fairysky:golden_bench, the same box) take it the other way round.
+        double widthOffset = armorStandStaysReal ? rawWidthOffset : -rawWidthOffset;
+        // ItemsAdder moves an item display's box further along when it is exactly 2 wide, and its barriers then
+        // round the half blocks the box straddles. Fitted to what was checked in game: golden_bench (offset -0.5)
+        // fills its block and the one to its left, cec_test_bench_display_wall (offset 0.5) leaves its block empty
+        // and fills the two to the right of it, on the floor and on a wall. Other offsets are not checked.
+        if (!armorStandStaysReal && entityType != IAEntityTypes.ITEM_FRAME
+                && furnitureSection.getDouble("hitbox.width", 1.0) == 2) {
+            widthOffset = -2 * rawWidthOffset - 1;
+        }
 
         Billboard transformType = Billboard.FIXED;
         // ItemsAdder renders furniture with FIXED unless display_transformation names another transform, which
@@ -1672,8 +1691,11 @@ public class IAItemsConverter extends ItemConverter {
                 case "armor_stand", "small_armor_stand" -> {
                     boolean smallStand = legacyModel.equals("small_armor_stand");
                     displayType = ItemDisplayType.HEAD;
-                    // ItemsAdder shifts the preset a block sideways when width_offset is exactly 0.5.
-                    displayTranslation.setValue(0, widthOffset == 0.5 ? -1f : 0f);
+                    // ItemsAdder shifts the preset a block sideways when width_offset is exactly 0.5 once migrated to
+                    // an item display. A real armor stand stays where it stands (checked in game with
+                    // fairysky:cec_test_bench_armor_stand, width_offset -0.5).
+                    boolean shifted = !armorStandStaysReal && (legacyEntity ? -rawWidthOffset : rawWidthOffset) == 0.5;
+                    displayTranslation.setValue(0, shifted ? -1f : 0f);
                     displayTranslation.setValue(1, smallStand ? 0.92f : 1.7f);
                     displayTranslation.setValue(2, 0f);
                     float size = smallStand ? 0.45f : 0.65f;
@@ -1686,9 +1708,9 @@ public class IAItemsConverter extends ItemConverter {
                     scale.setValue(0, 0.5f);
                     scale.setValue(1, 0.5f);
                     scale.setValue(2, 0.5f);
-                    // 270 degrees about X, as the frame's item lies flat.
-                    float half = (float) Math.sqrt(0.5);
-                    leftRotation = new float[]{half, 0f, 0f, -half};
+                    // 270 degrees about X, as the frame's item lies flat; ItemsAdder puts it in the right rotation, so
+                    // it survives the ceiling replacing the left one.
+                    rightRotation = QUARTER_TURN_BACK_X.clone();
                 }
                 default -> {
                     Logger.debug("[IAItemsConverter] Unknown adjust_legacy_model '" + legacyModel + "' for item " + this.itemId);
@@ -1753,6 +1775,18 @@ public class IAItemsConverter extends ItemConverter {
             // On a ceiling ItemsAdder hangs the furniture upside down: the left rotation becomes half a turn about
             // Z, and the armor stand presets move down to meet the ceiling.
             float[] left = placement == FurniturePlacement.CEILING ? HALF_TURN_Z : leftRotation;
+            float[] right = rightRotation;
+            if (realItemFrame) {
+                // A real item frame's item, worked out from Minecraft's item frame renderer against the display's:
+                // on the floor it is the preset, on the ceiling a quarter turn forward about X, and on a wall the
+                // frame holds it upright with no turn at all; opposite_direction there flips it about Z.
+                left = null;
+                right = switch (placement) {
+                    case GROUND -> QUARTER_TURN_BACK_X;
+                    case CEILING -> QUARTER_TURN_X;
+                    case WALL -> furnitureSection.getBoolean("opposite_direction", false) ? HALF_TURN_Z : null;
+                };
+            }
             FloatsUtils translation = displayTranslation;
             if (placement == FurniturePlacement.CEILING && legacyModel != null && legacyModel.endsWith("armor_stand")) {
                 translation = new FloatsUtils(3, new float[]{displayTranslation.getValue(0), displayTranslation.getValue(1), displayTranslation.getValue(2)});
@@ -1760,19 +1794,28 @@ public class IAItemsConverter extends ItemConverter {
             }
             // A display has one rotation in CraftEngine: the left and right rotations combine into it, which is exact
             // when the scale is the same on every axis.
-            float[] rotation = left == null && rightRotation == null ? null
-                    : multiplyQuaternions(left != null ? left : IDENTITY_QUATERNION, rightRotation != null ? rightRotation : IDENTITY_QUATERNION);
+            float[] rotation = left == null && right == null ? null
+                    : multiplyQuaternions(left != null ? left : IDENTITY_QUATERNION, right != null ? right : IDENTITY_QUATERNION);
 
             ItemDisplayElement itemDisplay = new ItemDisplayElement(this.itemId);
             int light = furnitureSection.getInt("light_level", -1);
             if (light >= 0) {
                 itemDisplay.display().setBrightness(light, -1);
+            } else if (glowFrame) {
+                // A glow item frame draws its item at full brightness, whatever the light around it.
+                itemDisplay.display().setBrightness(15, 15);
             }
             itemDisplay.setDisplayTransform(displayType);
-            if (turnHalf && placement != FurniturePlacement.WALL) {
+            // A real item frame turns its item by the frame's rotation, which ItemsAdder sets from the player's yaw
+            // in eighths of a turn: that lands half a turn from the yaw a display would take, so the turn goes the
+            // other way round. On a ceiling the item hangs upside down and shows its front half a turn further
+            // round (checked in game with fairysky:spruce_mailbox); the hitboxes do not take that extra turn.
+            boolean modelTurnsHalf = realItemFrame ? !turnHalf : turnHalf;
+            boolean yawTurnsHalf = modelTurnsHalf != (realItemFrame && placement == FurniturePlacement.CEILING);
+            if (yawTurnsHalf && placement != FurniturePlacement.WALL) {
                 itemDisplay.setYaw(180f);
             }
-            if (placement == FurniturePlacement.WALL) {
+            if (placement == FurniturePlacement.WALL && !realItemFrame) {
                 // On a wall ItemsAdder faces the furniture out from the face it was put on, as CraftEngine does, and
                 // pitches it 90 degrees: the model lies on its back, its base against the wall. opposite_direction
                 // plays no part there.
@@ -1797,28 +1840,48 @@ public class IAItemsConverter extends ItemConverter {
             ConfigurationSection iaHitboxesSection = furnitureSection.getConfigurationSection("hitbox");
             // Walk-through unless solid: true, ItemsAdder's default.
             boolean solid = furnitureSection.getBoolean("solid", false);
+            // ItemsAdder seats the player on a full-size armor stand put sit_height - 2.185 above the furniture's
+            // entity, which leaves the player's feet sit_height - 0.81 above it; CraftEngine puts them at the seat's
+            // height above the furniture. An item frame stands 1/32 off the floor.
+            Double seatHeight = sitHeight == null ? null
+                    : sitHeight - 0.81 + (realItemFrame && placement == FurniturePlacement.GROUND ? 1.0 / 32 : 0);
+            // sit_all_solid_blocks lets the player sit on any block of the furniture, not only its own.
+            boolean seatEverywhere = behavioursSection.getBoolean("furniture_sit.sit_all_solid_blocks", false);
             switch (placement) {
                 // On the floor ItemsAdder stands the furniture in the middle of its block, 0.001 above the floor.
-                case GROUND -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
-                        0.001, 0, 0.5, 0.5, false);
-                // On a wall, in the middle of the face, half a block up and 0.001 out from it. The box is laid out
-                // as on the floor: ItemsAdder does not tip it over with the model.
-                case WALL -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
-                        0.5, 0.5, 0.001, 0, false);
-                case CEILING -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, sitHeight, widthOffset,
-                        0.001, 0, 0.5, 0.5, true);
+                case GROUND -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, seatHeight,
+                        seatEverywhere, widthOffset, 0, 0, 0.001, 0, 0.5, 0.5, false);
+                // On a wall the box starts half a block below the middle of the face and reaches out from it, laid
+                // out as on the floor: ItemsAdder does not tip it over with the model.
+                case WALL -> {
+                    if (realItemFrame) {
+                        this.parseItemFrameWallHitboxes(iaHitboxesSection, solid, hitboxList, seatHeight,
+                                seatEverywhere, rawWidthOffset);
+                    } else {
+                        this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, seatHeight,
+                                seatEverywhere, widthOffset, -0.5, 0.5, 0.5, 0.5, 0.001, 0, false);
+                    }
+                }
+                case CEILING -> this.parseItemsAdderHitboxes(iaHitboxesSection, solid, hitboxList, seatHeight,
+                        seatEverywhere, widthOffset, 0, 0, 0.001, 0, 0.5, 0.5, true);
             }
 
             Placement placementConfig = furnitureConfiguration.getOrCreatePlacement(placement);
             if (fixedRotation && placement != FurniturePlacement.WALL) {
                 placementConfig.getRules().setRotation(FurnitureRotation.FOUR);
+            } else if (realItemFrame && placement != FurniturePlacement.WALL) {
+                // An item frame only turns in eighths.
+                placementConfig.getRules().setRotation(FurnitureRotation.EIGHT);
             }
             // ItemsAdder stands furniture in the middle of its block, or of the wall face it was put on, and its
             // hitbox cells are whole blocks; CraftEngine places it where the player clicked unless told otherwise.
             placementConfig.getRules().setAlignment(AlignmentRule.CENTER);
             placementConfig.addElement(element);
+            // A real item frame lays its box out from the frame's rotation (ItemsAdder's own routine for frames), so
+            // the box turns with the model.
+            boolean hitboxTurnsHalf = realItemFrame ? modelTurnsHalf : turnHalf;
             hitboxList.forEach(baseHitbox -> {
-               if (turnHalf && placement != FurniturePlacement.WALL) {
+               if (hitboxTurnsHalf && placement != FurniturePlacement.WALL) {
                    baseHitbox.turnHalf();
                }
                placementConfig.addHitbox(baseHitbox);
@@ -1853,7 +1916,9 @@ public class IAItemsConverter extends ItemConverter {
             boolean solid,
             List<BaseHitbox> hitboxes,
             Double seatPosition,
+            boolean seatEverywhere,
             double widthOffset,
+            double bottom, double aheadCentre,
             double iaY, double ceY,
             double iaAhead, double ceAhead,
             boolean downward
@@ -1864,32 +1929,34 @@ public class IAItemsConverter extends ItemConverter {
         double heightOffset = iaDouble(iaHitboxesSection, "height_offset", 0.0);
         double lengthOffset = iaDouble(iaHitboxesSection, "length_offset", 0.0);
 
+        // Every whole block the box covers. A solid box fills them with barriers; a walk-through one gets an
+        // interaction box in each, since CraftEngine's interaction box is square and one wide box would cover more.
         List<float[]> cells = new ArrayList<>();
-        if (solid) {
+        {
             // Read as ItemsAdder reads it facing south, where its right is west: a cell east of the middle is on
             // its left. Placing is the same in every facing, turned.
             List<Double> across = gridCells(-width / 2 + widthOffset, width / 2 + widthOffset, 0.5, 0.5);
             List<Double> ahead = gridCells(-length / 2 + lengthOffset, length / 2 + lengthOffset, iaAhead, ceAhead);
-            List<Double> up = gridCells(heightOffset, height + heightOffset, iaY, ceY);
+            List<Double> up = gridCells(bottom + heightOffset, bottom + height + heightOffset, iaY, ceY);
             for (double east : across) {
                 for (double cellAhead : ahead) {
                     for (double centre : up) {
-                        double bottom = centre - 0.5;
-                        cells.add(new float[]{(float) (0.0 - east), (float) (downward ? 0.0 - bottom - 1 : bottom), (float) cellAhead});
+                        double cellBottom = centre - 0.5;
+                        cells.add(new float[]{(float) (0.0 - east), (float) (downward ? 0.0 - cellBottom - 1 : cellBottom), (float) cellAhead});
                     }
                 }
             }
         }
 
         if (cells.isEmpty()) {
-            // Walk-through, or a solid box too small to reach a whole block, which ItemsAdder leaves without
-            // barriers: one interaction box, which can be hit and sat on but does not collide.
+            // A box too small to reach a whole block, which ItemsAdder leaves without barriers: one interaction
+            // box, which can be hit and sat on but does not collide.
             InteractionHitbox hitbox = new InteractionHitbox();
             hitbox.setWidth((float) Math.max(width, length));
             hitbox.setHeight((float) height);
             hitbox.setPosition((float) (0.0 - widthOffset),
-                    (float) (downward ? 0.0 - heightOffset - height : heightOffset),
-                    (float) lengthOffset);
+                    (float) (downward ? 0.0 - heightOffset - height : bottom + heightOffset),
+                    (float) (lengthOffset + aheadCentre));
             if (seatPosition != null) {
                 hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
             }
@@ -1897,15 +1964,80 @@ public class IAItemsConverter extends ItemConverter {
             return;
         }
 
+        addCellHitboxes(cells, solid, hitboxes, seatPosition, seatEverywhere);
+    }
+
+    /**
+     * One hitbox per whole block of the furniture's box: a barrier-like shulker when solid, else an interaction box
+     * a block wide. The seat goes where ItemsAdder's armor stand sits, over the furniture's own block, or over every
+     * block with sit_all_solid_blocks. CraftEngine measures a seat from the furniture, not from its hitbox.
+     */
+    private static void addCellHitboxes(List<float[]> cells, boolean solid, List<BaseHitbox> hitboxes,
+                                        Double seatPosition, boolean seatEverywhere) {
         for (int i = 0; i < cells.size(); i++) {
             float[] cell = cells.get(i);
-            ShulkerHitbox hitbox = new ShulkerHitbox();
+            BaseHitbox hitbox;
+            if (solid) {
+                hitbox = new ShulkerHitbox();
+            } else {
+                InteractionHitbox interaction = new InteractionHitbox();
+                interaction.setWidth(1f);
+                interaction.setHeight(1f);
+                hitbox = interaction;
+            }
             hitbox.setPosition(cell[0], cell[1], cell[2]);
-            if (i == 0 && seatPosition != null) {
+            if (seatPosition != null && seatEverywhere) {
+                hitbox.addSeat(cell[0], seatPosition.floatValue(), cell[2], 180);
+            } else if (seatPosition != null && i == 0) {
                 hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
             }
             hitboxes.add(hitbox);
         }
+    }
+
+    /**
+     * ItemsAdder's hitbox for a real item frame on a wall, which its frame routine tips over: {@code width} runs along
+     * the wall centred on {@code width_offset} to the frame's right, {@code length} runs up and down centred on the
+     * frame, and {@code height} is how far it reaches out from the wall. The frame hangs in the middle of the face, a
+     * 32nd of a block out, where CraftEngine anchors wall furniture.
+     */
+    private void parseItemFrameWallHitboxes(@Nullable ConfigurationSection iaHitboxesSection, boolean solid,
+                                            List<BaseHitbox> hitboxes, Double seatPosition, boolean seatEverywhere,
+                                            double widthOffset) {
+        double width = iaDouble(iaHitboxesSection, "width", 1.0);
+        double height = iaDouble(iaHitboxesSection, "height", 1.0);
+        double length = iaDouble(iaHitboxesSection, "length", 1.0);
+        double heightOffset = iaDouble(iaHitboxesSection, "height_offset", 0.0);
+        double lengthOffset = iaDouble(iaHitboxesSection, "length_offset", 0.0);
+
+        List<float[]> cells = new ArrayList<>();
+        {
+            List<Double> across = gridCells(-width / 2 + widthOffset, width / 2 + widthOffset, 0.5, 0.5);
+            List<Double> up = gridCells(-length / 2 + heightOffset, length / 2 + heightOffset, 0.5, 0.5);
+            // length_offset pushes the box back into the wall (ItemsAdder does so on three faces of four).
+            List<Double> out = gridCells(-lengthOffset, height - lengthOffset, 1.0 / 32, 0);
+            for (double right : across) {
+                for (double centre : up) {
+                    for (double ahead : out) {
+                        cells.add(new float[]{(float) right, (float) (centre - 0.5), (float) ahead});
+                    }
+                }
+            }
+        }
+
+        if (cells.isEmpty()) {
+            InteractionHitbox hitbox = new InteractionHitbox();
+            hitbox.setWidth((float) Math.max(width, height));
+            hitbox.setHeight((float) length);
+            hitbox.setPosition((float) widthOffset, (float) (heightOffset - length / 2), (float) (height / 2 - lengthOffset));
+            if (seatPosition != null) {
+                hitbox.addSeat(0, seatPosition.floatValue(), 0, 180);
+            }
+            hitboxes.add(hitbox);
+            return;
+        }
+
+        addCellHitboxes(cells, solid, hitboxes, seatPosition, seatEverywhere);
     }
 
     /**
@@ -1925,6 +2057,10 @@ public class IAItemsConverter extends ItemConverter {
     private static final float[] IDENTITY_QUATERNION = {0f, 0f, 0f, 1f};
     /** Half a turn about Z, the rotation ItemsAdder gives furniture hung from a ceiling. */
     private static final float[] HALF_TURN_Z = {0f, 0f, 1f, 0f};
+    /** 270 degrees about X: ItemsAdder's item frame preset. */
+    private static final float[] QUARTER_TURN_BACK_X = {(float) Math.sqrt(0.5), 0f, 0f, -(float) Math.sqrt(0.5)};
+    /** 90 degrees about X. */
+    private static final float[] QUARTER_TURN_X = {(float) Math.sqrt(0.5), 0f, 0f, (float) Math.sqrt(0.5)};
 
     /**
      * An ItemsAdder rotation: {@code quaternion} (x, y, z, w) or {@code axis_angle} (angle in degrees and an axis), as
