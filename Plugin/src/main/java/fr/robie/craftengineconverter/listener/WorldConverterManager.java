@@ -24,6 +24,7 @@ import org.bukkit.entity.ItemFrame;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,6 +46,11 @@ public class WorldConverterManager implements Listener {
      * "already looked at this". Two ints fit in a long exactly.
      */
     private final Map<String, LongOpenHashSet> processedChunksByWorld = new ConcurrentHashMap<>();
+    /**
+     * Chunks whose entities were scanned this session, kept apart from {@link #processedChunksByWorld}: since 1.17 a
+     * chunk's entities load on their own, usually after the chunk itself, so the two are scanned at different times.
+     */
+    private final Map<String, LongOpenHashSet> processedEntityChunksByWorld = new ConcurrentHashMap<>();
     private final CraftEnginePlacementTracker placementTracker;
     private final FoliaCompatibilityManager foliaCompatibilityManager;
     /**
@@ -81,6 +87,29 @@ public class WorldConverterManager implements Listener {
         this.processChunk(chunk, null, NO_RUN);
     }
 
+    /**
+     * Converts a chunk's entities once they are in the world. At {@link ChunkLoadEvent} they usually are not yet, and
+     * reading them there found nothing, after which the chunk counted as done and its furniture was never converted.
+     * The work waits a tick so it does not add and remove entities while the server is still loading them.
+     */
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        List<Entity> entities = List.copyOf(event.getEntities());
+        if (entities.isEmpty()) {
+            return;
+        }
+        Chunk chunk = event.getChunk();
+        World world = chunk.getWorld();
+        int x = chunk.getX();
+        int z = chunk.getZ();
+        Location anchor = new Location(world, (x << 4) + 8, 0, (z << 4) + 8);
+        this.foliaCompatibilityManager.runAtLocationLaterComplatable(anchor, () -> {
+            if (world.isChunkLoaded(x, z)) {
+                this.processEntities(world.getName(), x, z, entities);
+            }
+        }, 1L);
+    }
+
     /** Marks a chunk scanned outside any /cec worldconverter run (a chunk load), which no --force can replace. */
     private static final int NO_RUN = -1;
 
@@ -91,17 +120,37 @@ public class WorldConverterManager implements Listener {
         String worldName = world.getName();
         // isLoaded first: alreadyProcessed records the chunk as it answers, so a chunk that unloaded while it waited
         // for its batch would otherwise be marked done without being scanned, and skipped every time it loads again.
-        if (!chunk.isLoaded() || this.alreadyProcessed(worldName, x, z)) {
+        if (!chunk.isLoaded()) {
+            if (progressBar != null) {
+                progressBar.increment();
+            }
+            return;
+        }
+        // Entities not loaded yet are left to onEntitiesLoad, which runs once they are.
+        if (chunk.isEntitiesLoaded()) {
+            this.processEntities(worldName, x, z, Arrays.asList(chunk.getEntities()));
+        }
+        if (this.alreadyProcessed(this.processedChunksByWorld, worldName, x, z)) {
             if (progressBar != null) {
                 progressBar.increment();
             }
             return;
         }
 
-        @NotNull Entity[] entities = chunk.getEntities();
+        this.processBlocks(chunk, progressBar, run);
+    }
+
+    /** Converts the furniture-like entities of one chunk, the first time that chunk's entities are seen. */
+    private void processEntities(String worldName, int x, int z, List<Entity> entities) {
+        if (this.alreadyProcessed(this.processedEntityChunksByWorld, worldName, x, z)) {
+            return;
+        }
         List<EntityHistory> entityHistories = new ArrayList<>();
 
         for (Entity entity : entities) {
+            if (!entity.isValid()) {
+                continue;
+            }
             if (entity instanceof ItemDisplay || entity instanceof ArmorStand || entity instanceof ItemFrame) {
                 Location loc = entity.getLocation();
                 String locationJson = new com.google.gson.Gson().toJson(loc.serialize());
@@ -132,6 +181,13 @@ public class WorldConverterManager implements Listener {
                 this.serverProfile.addEntityHistory(entityHistory);
             }
         }
+    }
+
+    private void processBlocks(@NotNull Chunk chunk, @Nullable BukkitProgressBar progressBar, int run) {
+        int x = chunk.getX();
+        int z = chunk.getZ();
+        World world = chunk.getWorld();
+        String worldName = world.getName();
 
         record BlockConversion(Location location, String ceEquivalent, String originalBlock) {
         }
@@ -310,8 +366,8 @@ public class WorldConverterManager implements Listener {
      *
      * @return true when it had already been seen
      */
-    private boolean alreadyProcessed(String worldName, int chunkX, int chunkZ) {
-        LongOpenHashSet processed = this.processedChunksByWorld.computeIfAbsent(worldName, world -> new LongOpenHashSet());
+    private boolean alreadyProcessed(Map<String, LongOpenHashSet> processedByWorld, String worldName, int chunkX, int chunkZ) {
+        LongOpenHashSet processed = processedByWorld.computeIfAbsent(worldName, world -> new LongOpenHashSet());
         long key = ((long) chunkX << 32) | (chunkZ & 0xFFFFFFFFL);
         synchronized (processed) {
             return !processed.add(key);
@@ -320,6 +376,7 @@ public class WorldConverterManager implements Listener {
 
     public void clearProcessedChunks() {
         this.processedChunksByWorld.clear();
+        this.processedEntityChunksByWorld.clear();
     }
 
     /**
