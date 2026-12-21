@@ -68,6 +68,20 @@ class TypedCacheDrainTest {
     }
 
     @Test
+    void asksForOneDrainAtATimeNotOnePerRow() {
+        AtomicInteger overflows = new AtomicInteger();
+        TypedCache<Row> cache = cache(new ArrayList<>());
+        cache.onOverflow(100, overflows::incrementAndGet);
+
+        fill(cache, 1_000);
+        assertEquals(1, overflows.get(), "rows past the threshold do not each queue another drain");
+
+        cache.drain(Integer.MAX_VALUE);
+        fill(cache, 200);
+        assertEquals(2, overflows.get(), "once a drain has run, the next overflow asks again");
+    }
+
+    @Test
     void aFailedWriteKeepsItsRowsInsteadOfLosingThem() {
         TypedCache<Row> cache = new TypedCache<>(Row.class, batch -> {
             throw new IllegalStateException("database is down");

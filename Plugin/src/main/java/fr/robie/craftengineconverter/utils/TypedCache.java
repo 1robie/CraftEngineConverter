@@ -25,6 +25,8 @@ public class TypedCache<T> {
     private final int maxBatchSize;
     private final Function<T, String> keyExtractor;
     private final AtomicBoolean draining = new AtomicBoolean();
+    /** Set while an overflow drain is asked for and has not started, so a burst of adds asks only once. */
+    private final AtomicBoolean drainRequested = new AtomicBoolean();
     private volatile int overflowThreshold = Integer.MAX_VALUE;
     private volatile Runnable overflowHandler;
 
@@ -63,8 +65,14 @@ public class TypedCache<T> {
         this.cache.put(this.keyExtractor.apply(object), object);
 
         Runnable handler = this.overflowHandler;
-        if (handler != null && this.cache.size() >= this.overflowThreshold && !this.draining.get()) {
-            handler.run();
+        if (handler != null && this.cache.size() >= this.overflowThreshold && !this.draining.get()
+                && this.drainRequested.compareAndSet(false, true)) {
+            try {
+                handler.run();
+            } catch (RuntimeException e) {
+                this.drainRequested.set(false);
+                throw e;
+            }
         }
     }
 
@@ -74,7 +82,8 @@ public class TypedCache<T> {
      * removes them grows without bound - which is precisely what a world-wide conversion does.
      *
      * @param threshold how many pending objects trigger the handler
-     * @param handler   runs on the caller's thread; it is expected to schedule the drain elsewhere, not perform it
+     * @param handler   runs on the caller's thread; it is expected to schedule the drain elsewhere, not perform it.
+     *                  It is not called again until a drain has started.
      */
     public void onOverflow(int threshold, Runnable handler) {
         this.overflowThreshold = threshold;
@@ -96,6 +105,8 @@ public class TypedCache<T> {
      * @return how many objects were written
      */
     public int drain(int maxObjects) {
+        // Whichever drain runs answers the pending request; past it, a fresh overflow may ask again.
+        this.drainRequested.set(false);
         if (!this.draining.compareAndSet(false, true)) {
             return 0;
         }
