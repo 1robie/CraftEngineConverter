@@ -1427,6 +1427,11 @@ public class NexoItemConverter extends ItemConverter {
             }
             this.tryBuild2dShieldModel(packSection);
             this.tryBuild2dFishingRodModel(packSection);
+            // Neither a model nor a parent: Nexo generates one from the textures over item/generated.
+            if (this.craftEngineItemsConfiguration.getModelConfiguration() == null
+                    && (packSection.contains("texture") || packSection.contains("textures"))) {
+                this.convertModelWithParent(packSection, "item/generated");
+            }
             return;
         }
 
