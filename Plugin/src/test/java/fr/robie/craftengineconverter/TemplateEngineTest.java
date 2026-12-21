@@ -93,6 +93,28 @@ class TemplateEngineTest {
     }
 
     @Test
+    void unboundPlaceholderInsideLongerTextDropsTheWholeEntry() {
+        TemplateEngine engine = new TemplateEngine();
+        engine.register("t", map("kept", "yes", "material", "chainmail_${part}", "chainmail_${part}", "v"));
+
+        Map<String, Object> out = asMap(engine.resolve("ns:id", map("template", "t")));
+        assertEquals("yes", out.get("kept"));
+        assertNull(out.get("material"), "a half-resolved value must not survive as chainmail_");
+        assertFalse(out.containsKey("chainmail_"), "a half-resolved key must drop its entry");
+    }
+
+    @Test
+    void fallbackInsideLongerTextStillResolves() {
+        TemplateEngine engine = new TemplateEngine();
+        engine.register("t", map("a", "minecraft:${wood:-oak}_${kind:-planks}", "b", "pre_${missing:-}_post"));
+
+        Map<String, Object> out = asMap(engine.resolve("ns:id",
+                map("template", "t", "arguments", map("kind", "log"))));
+        assertEquals("minecraft:oak_log", out.get("a"));
+        assertEquals("pre__post", out.get("b"));
+    }
+
+    @Test
     void appliesCasingModifiers() {
         TemplateEngine engine = new TemplateEngine();
         engine.register("t", map("cap", "${p^}", "upper", "${p^^}", "plain", "${p}"));

@@ -235,16 +235,14 @@ public interface ArgumentString {
         @Override
         public Object resolve(@NotNull String node, @NotNull Map<String, TemplateArgument> arguments) {
             StringBuilder result = new StringBuilder();
-            boolean any = false;
             for (ArgumentString part : this.parts) {
                 Object resolved = part.resolve(node, arguments);
-                if (resolved != null) {
-                    result.append(resolved);
-                    any = true;
-                }
+                // One placeholder resolving to nothing drops the whole entry, as it would on its own. Skipping just
+                // that part turned chainmail_${part} into chainmail_, an id that exists nowhere.
+                if (resolved == null) return null;
+                result.append(resolved);
             }
-            // Every part resolving away means the whole value is absent, not the empty string.
-            return any ? result.toString() : null;
+            return result.toString();
         }
 
         @Override
