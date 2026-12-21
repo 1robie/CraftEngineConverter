@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.hooks.nexo;
 
+import com.nexomc.nexo.api.NexoFurniture;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.enums.Plugins;
@@ -37,13 +38,31 @@ public class NexoWorldConverter implements WorldConverter {
                         return false;
                     }
                     Location location = entity.getLocation();
-                    entity.remove();
+                    removeFurnitureEntity(entity);
                     this.placementTracker.placeFurniture(newName, location.clone().add(0, -0.5, 0));
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Removes the furniture as the interaction path does, through Nexo, so the barrier blocks of its hitbox go with
+     * it; a bare entity.remove() left them standing where the furniture was. Without Nexo running, or when it does
+     * not take the entity, the entity alone is removed.
+     */
+    private static void removeFurnitureEntity(Entity entity) {
+        if (Plugins.NEXO.isEnabled()) {
+            try {
+                NexoFurniture.remove(entity);
+            } catch (RuntimeException ignored) {
+                // Not furniture Nexo still knows: fall through to the bare removal.
+            }
+        }
+        if (entity.isValid()) {
+            entity.remove();
+        }
     }
 
     @Override
