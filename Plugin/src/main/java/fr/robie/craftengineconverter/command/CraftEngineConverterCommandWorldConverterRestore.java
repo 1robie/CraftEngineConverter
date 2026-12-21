@@ -127,7 +127,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         // Two restores at once would read the same pages before either marked them reverted, and spawn every
         // entity twice.
         if (!this.running.compareAndSet(false, true)) {
-            sender.sendMessage("A restore is already running; wait for it to finish.");
+            this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__RESTORE__ALL__ALREADY_RUNNING, sender);
             return CommandResultType.SUCCESS;
         }
 

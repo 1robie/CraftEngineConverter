@@ -88,6 +88,7 @@ command:
         confirm: "§eCeci restaurera §c%count%§e blocs/entités convertis. Utilisez §a--confirm§e pour continuer."
         start: "§aDébut de la restauration de §e%count%§a blocs/entités..."
         complete: "§aRestauré §e%restored%§a/§e%total%§a blocs/entités en §c%time%§a."
+        already-running: "§eUne restauration est déjà en cours ; attendez qu'elle se termine."
         failed: "§cLa restauration s'est arrêtée sur une erreur avant la fin. Consultez la console, puis relancez-la pour restaurer le reste."
         none: "§eAucun bloc ou entité converti à restaurer."
       database-disabled: "§cLa base de données n'est pas activée. La restauration nécessite l'historique en base de données."
