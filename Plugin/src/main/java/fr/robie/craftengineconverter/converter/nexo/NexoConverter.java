@@ -228,6 +228,23 @@ public class NexoConverter extends Converter {
         return ((index - 1) / columns) + ":" + ((index - 1) % columns);
     }
 
+    /**
+     * What {@code <glyph:key>} renders: the bitmap the glyph draws from (the glyph itself, or the one it
+     * {@code reference}s) and the cell of that bitmap's grid its {@code index} points at.
+     */
+    public static ImageConversion nexoGlyphConversion(String key, ConfigurationSection glyph, Map<String, ConfigurationSection> glyphsById) {
+        String reference = glyph.getString("reference");
+        String imageId = key;
+        ConfigurationSection gridSource = glyph;
+        if (reference != null && !reference.isBlank()) {
+            imageId = reference;
+            ConfigurationSection referenced = glyphsById.get(reference);
+            if (referenced != null) gridSource = referenced;
+        }
+        String[] cell = nexoGridCell(glyph.getString("index"), gridSource.getInt("columns", 0)).split(":");
+        return new ImageConversion("default:" + imageId, Integer.parseInt(cell[0]), Integer.parseInt(cell[1]));
+    }
+
     private void convertEmojiFile(ConfigFile configFile, File outputBaseDir, BukkitProgressBar progress, Map<String, ConfigurationSection> glyphsById) {
         File emojiFile = configFile.sourceFile();
         YamlConfiguration config = configFile.config();
@@ -272,12 +289,11 @@ public class NexoConverter extends Converter {
                     ConfigurationSection referenced = glyphsById.get(reference);
                     if (referenced != null) gridSource = referenced;
                 }
-                int rows = gridSource.getInt("rows", 0);
                 int columns = gridSource.getInt("columns", 0);
 
                 ceEmojiSection.set("image", imageKey + ":" + nexoGridCell(emojiSection.getString("index"), columns));
 
-                CraftEngineImageUtils.register(key, new ImageConversion(finalKey, rows, columns));
+                CraftEngineImageUtils.register(key, nexoGlyphConversion(key, emojiSection, glyphsById));
                 convertedCount++;
             } catch (Exception e) {
                 this.logDebug(Message.ERROR__CONVERTER__FAILED_CONVERT_EMOJI, Logger.LogType.ERROR, Placeholder.of("emoji", finalKey, "file", emojiFile.getAbsolutePath()));
@@ -1052,12 +1068,19 @@ public class NexoConverter extends Converter {
     }
 
     private void processImagesConfigs(Queue<ConfigFile> toConvert, File outputBase, BukkitProgressBar progress) {
+        Map<String, ConfigurationSection> glyphsById = new HashMap<>();
         for (ConfigFile configFile : toConvert) {
-            this.processImageFile(configFile, outputBase, progress);
+            for (String key : configFile.config().getKeys(false)) {
+                ConfigurationSection glyph = configFile.config().getConfigurationSection(key);
+                if (glyph != null) glyphsById.putIfAbsent(key, glyph);
+            }
+        }
+        for (ConfigFile configFile : toConvert) {
+            this.processImageFile(configFile, outputBase, progress, glyphsById);
         }
     }
 
-    private void processImageFile(ConfigFile configFile, File outputBase, BukkitProgressBar progress) {
+    private void processImageFile(ConfigFile configFile, File outputBase, BukkitProgressBar progress, Map<String, ConfigurationSection> glyphsById) {
         String fileName = configFile.sourceFile().getName();
         YamlConfiguration config = configFile.config();
 
@@ -1113,7 +1136,7 @@ public class NexoConverter extends Converter {
 
                 bitmap.serialize(imagesSection);
 
-                CraftEngineImageUtils.register(key, new ImageConversion(finalKey, rows, cols));
+                CraftEngineImageUtils.register(key, nexoGlyphConversion(key, imageSection, glyphsById));
                 convertedCount++;
             } catch (Exception e) {
                 this.logDebug(Message.ERROR__CONVERTER__NEXO__GLYPH__FAILED_CONVERT, Logger.LogType.ERROR, Placeholder.of("glyph", key, "file", fileName));
