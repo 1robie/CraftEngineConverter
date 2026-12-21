@@ -56,6 +56,14 @@ public class TimerBuilder {
      */
     @Contract(pure = true)
     public static String formatTime(long milliseconds, TimeUnit maxUnit) {
+        return formatTime(milliseconds, maxUnit, true);
+    }
+
+    /**
+     * @param hideZeroValues whether units that come out as zero are left out of the result
+     */
+    @Contract(pure = true)
+    private static String formatTime(long milliseconds, TimeUnit maxUnit, boolean hideZeroValues) {
         List<TimeUnit> unitsToInclude = getUnitsFromMaxUnit(maxUnit);
 
         List<Long> values = new ArrayList<>();
@@ -78,12 +86,14 @@ public class TimerBuilder {
 
         String parsed = placeholder.parse(message);
 
+        String formatted;
         try {
-            return format(String.format(parsed, values.toArray()));
+            formatted = String.format(parsed, values.toArray());
         } catch (Exception e) {
             Logger.error("Error formatting time: " + e.getMessage(), e);
-            return format(parsed);
+            formatted = parsed;
         }
+        return hideZeroValues ? format(formatted) : formatted.replaceAll("\\s+", " ").trim();
     }
 
     /**
@@ -352,8 +362,7 @@ public class TimerBuilder {
             if (this.autoSelect) {
                 return formatTimeAuto(this.milliseconds);
             } else {
-                String result = formatTime(this.milliseconds, this.maxUnit);
-                return this.hideZeroValues ? format(result) : result;
+                return formatTime(this.milliseconds, this.maxUnit, this.hideZeroValues);
             }
         }
     }
