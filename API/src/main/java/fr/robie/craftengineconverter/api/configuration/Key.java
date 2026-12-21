@@ -196,6 +196,16 @@ public final class Key<T> {
         return this.file.fileName() + ":" + this.path;
     }
 
+    /** A boolean, or its quoted spelling; anything else is rejected so the load falls back to the default. */
+    @NotNull
+    private static Boolean parseBoolean(@NotNull Object o) {
+        if (o instanceof Boolean b) return b;
+        String text = o.toString().trim();
+        if (text.equalsIgnoreCase("true")) return Boolean.TRUE;
+        if (text.equalsIgnoreCase("false")) return Boolean.FALSE;
+        throw new IllegalArgumentException("Not a boolean: " + o);
+    }
+
     /**
      * The coercion a value gets on the way out of YAML, carried over unchanged from the enum this replaces.
      * <p>
@@ -206,7 +216,7 @@ public final class Key<T> {
     private static <T> ConfigurationDeserializer<T> buildDeserializer(@NotNull TypeToken<T> type) {
         Class<?> raw = type.getRawType();
 
-        if (raw == Boolean.class) return (o, d) -> (T) o;
+        if (raw == Boolean.class) return (o, d) -> (T) parseBoolean(o);
         if (raw == Integer.class)
             return (o, d) -> (T) (Integer) (o instanceof Number n ? n.intValue() : Integer.parseInt(o.toString()));
         if (raw == Long.class)

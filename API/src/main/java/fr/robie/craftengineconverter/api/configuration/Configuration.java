@@ -19,7 +19,14 @@ import java.io.File;
 import java.util.*;
 
 public class Configuration {
-    private static final Map<Key<?>, Object> configValues = new IdentityHashMap<>();
+    /**
+     * The loaded values, replaced whole rather than mutated.
+     * <p>
+     * Conversions read settings from async threads while {@code /cec reload} writes them, so a load builds its values
+     * aside and publishes them with one write of this field: a reader sees either the previous file's values or the
+     * new ones, never a half-written map.
+     */
+    private static volatile Map<Key<?>, Object> configValues = new IdentityHashMap<>();
 
     public static ProgressBarUtils worldConverterProgressBarOptions = ProgressBarOption.of(BukkitProgressBar.ProgressColor.GOLD);
 
@@ -122,6 +129,7 @@ public class Configuration {
     public void load(@NotNull ConfigFile configFile, YamlConfiguration config, File file,
                      @Nullable YamlConfiguration legacy) {
         long startTime = System.currentTimeMillis();
+        Map<Key<?>, Object> loaded = new IdentityHashMap<>();
         for (Key<?> key : Key.in(configFile)) {
             Object defaultValue = key.defaultValue();
             Object o = config.get(key.path());
@@ -143,7 +151,7 @@ public class Configuration {
                 this.write(config, key, defaultValue);
                 this.isUpdated = true;
                 if (key.rawType().isInstance(defaultValue)) {
-                    configValues.put(key, defaultValue);
+                    loaded.put(key, defaultValue);
                 } else {
                     this.reportTypeMismatch(key, defaultValue.getClass(), defaultValue);
                 }
@@ -158,11 +166,14 @@ public class Configuration {
                 value = defaultValue;
             }
             if (key.rawType().isInstance(value)) {
-                configValues.put(key, value);
+                loaded.put(key, value);
             } else {
+                // Store the default the report announces, or the value from before this load stays live.
                 this.reportTypeMismatch(key, value.getClass(), defaultValue);
+                loaded.put(key, defaultValue);
             }
         }
+        publish(configFile, loaded);
 
         // Three settings that were never keys, each mutating something else rather than storing a value. They stay
         // as they were; only the file they are read from is now pinned down.
@@ -346,6 +357,19 @@ public class Configuration {
     }
 
     /**
+     * Replaces every value of one file with what its load produced, in a single write.
+     * <p>
+     * A key of the file the load did not store — one whose default is itself of the wrong type — loses its previous
+     * value too, so it falls back to its default rather than keeping a setting the file no longer has.
+     */
+    private static synchronized void publish(@NotNull ConfigFile configFile, @NotNull Map<Key<?>, Object> loaded) {
+        Map<Key<?>, Object> next = new IdentityHashMap<>(configValues);
+        next.keySet().removeIf(key -> key.file() == configFile);
+        next.putAll(loaded);
+        configValues = next;
+    }
+
+    /**
      * The configured value, or the key's default when nothing has been loaded for it.
      * <p>
      * The cast is sound now that a {@link Key} carries the type of its own value, so callers no longer need to
@@ -364,7 +388,7 @@ public class Configuration {
      * yml purely to clear this map.
      */
     public static void reset() {
-        configValues.clear();
+        configValues = new IdentityHashMap<>();
         getInstance().beginLoad();
     }
 
