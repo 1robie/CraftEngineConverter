@@ -16,8 +16,9 @@ public class EntityHistory {
     @Column("location")
     private final String location;
 
-    // An entity's whole NBT runs well past 255 characters, which MySQL and MariaDB would refuse or cut.
-    @Column(value = "nbt", type = "longtext")
+    // Declared without a type: Sarah builds inserts from it too, and a "longtext" type makes it insert NULL.
+    // The LONGTEXT column comes from the WorldEntityConverterHistoricalLongNbt migration instead.
+    @Column("nbt")
     private final String nbt;
     @Column("reverted")
     private final Boolean reverted;
