@@ -431,9 +431,18 @@ public class IAConverter extends Converter {
                 scaleRatio = this.fontImageHeight(path, namespace);
             }
 
-            bitmap.setAscent(yPosition).setHeight(scaleRatio < yPosition && scaleRatio == 0 ? yPosition : scaleRatio);
+            // A font provider's ascent may not exceed its height, and serialize throws when it does: the exception
+            // used to end the whole run, so one image with a large y_position dropped this file and every later one.
+            int height = scaleRatio > 0 ? scaleRatio : Math.max(yPosition, 0);
+            bitmap.setHeight(height).setAscent(Math.min(yPosition, height));
 
-            bitmap.serialize(ceImagesSection);
+            try {
+                bitmap.serialize(ceImagesSection);
+            } catch (IllegalStateException e) {
+                Logger.warn("Font image " + finalImageId + " in " + sourceFile.getName() + " was skipped: " + e.getMessage());
+                progressBar.increment();
+                continue;
+            }
 
             CraftEngineImageUtils.register(imageId, new ImageConversion(finalImageId, 0, 0));
             convertedImages++;
