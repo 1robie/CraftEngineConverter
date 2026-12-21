@@ -1101,6 +1101,19 @@ public class NexoConverter extends Converter {
             try {
                 String finalKey = "default:" + key;
 
+                // A reference glyph has no texture of its own: it draws a cell of the glyph it names, whose bitmap
+                // is written there. Written here it would be a bitmap without a file, which CraftEngine rejects.
+                String reference = imageSection.getString("reference");
+                if (this.isValidString(reference)) {
+                    if (glyphsById.containsKey(reference)) {
+                        CraftEngineImageUtils.register(key, nexoGlyphConversion(key, imageSection, glyphsById));
+                    } else {
+                        this.logDebug(Message.ERROR__CONVERTER__NEXO__GLYPH__FAILED_CONVERT, Logger.LogType.WARNING, Placeholder.of("glyph", key, "file", fileName));
+                    }
+                    progress.increment();
+                    continue;
+                }
+
                 int rows = imageSection.getInt("rows", 0);
                 int cols = imageSection.getInt("columns", 0);
 
