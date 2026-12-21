@@ -297,7 +297,7 @@ public record FoliaCompatibilityManager(FoliaLib foliaLib) {
 
     /**
      * Check if a location is in the current region's thread context (Folia only).
-     * On Paper/Spigot, this always returns true.
+     * On Paper/Spigot, this is whether the caller is on the main thread.
      *
      * @param location The location to check
      * @return true if the current thread owns this location's region
@@ -312,12 +312,14 @@ public record FoliaCompatibilityManager(FoliaLib foliaLib) {
                 return true;
             }
         }
-        return true; // Always true on Paper/Spigot (single thread)
+        // One main thread owns every region on Paper and Spigot, so an async thread owns none, as Paper's own
+        // isOwnedByCurrentRegion also answers.
+        return Bukkit.isPrimaryThread();
     }
 
     /**
      * Check if an entity is in the current region's thread context (Folia only).
-     * On Paper/Spigot, this always returns true.
+     * On Paper/Spigot, this is whether the caller is on the main thread.
      *
      * @param entity The entity to check
      * @return true if the current thread owns this entity's region
@@ -332,6 +334,8 @@ public record FoliaCompatibilityManager(FoliaLib foliaLib) {
                 return true;
             }
         }
-        return true; // Always true on Paper/Spigot (single thread)
+        // One main thread owns every region on Paper and Spigot, so an async thread owns none, as Paper's own
+        // isOwnedByCurrentRegion also answers.
+        return Bukkit.isPrimaryThread();
     }
 }
