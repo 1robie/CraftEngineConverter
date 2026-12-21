@@ -60,6 +60,10 @@ public class IAConverter extends Converter {
             new CacheConversion("custom_fires_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIAFireState(name, v))
     );
 
+    /** Armour rendering sections, converted in the same output file as the items beside them. */
+    private static final List<String> IA_ARMOR_SECTIONS = List.of("equipments", "armors_rendering", "legacy_armor_renderings");
+    private static final List<String> ITEM_FILE_SECTIONS = List.of("items", "equipments", "armors_rendering", "legacy_armor_renderings");
+
     private volatile Boolean keepsLegacyFurnitureEntities;
 
     public IAConverter(CraftEngineConverter plugin) {
@@ -102,10 +106,19 @@ public class IAConverter extends Converter {
         }
 
         Queue<@NotNull ConfigFile> toConvert = new LinkedList<>();
-        int totalItems = this.populateQueueIA(inputFolder, inputFolder, toConvert, List.of("items"));
+        // Armour rendering is converted alongside the items, so a file holding only that must be queued too.
+        this.populateQueueIA(inputFolder, inputFolder, toConvert, ITEM_FILE_SECTIONS);
 
         if (toConvert.isEmpty()) {
             return;
+        }
+
+        int totalItems = 0;
+        for (ConfigFile configFile : toConvert) {
+            ConfigurationSection items = configFile.config().getConfigurationSection("items");
+            if (items != null) {
+                totalItems += items.getKeys(false).size();
+            }
         }
 
         BukkitProgressBar progressBar = this.createProgressBar(player, totalItems, "Converting ItemsAdder items", "items", ConverterOption.ITEMS);
@@ -250,6 +263,9 @@ public class IAConverter extends Converter {
                 configFile -> {
                     ConfigurationSection originalItems = configFile.config().getConfigurationSection("items");
                     if (this.isNull(originalItems)) {
+                        if (IA_ARMOR_SECTIONS.stream().anyMatch(configFile.config()::isConfigurationSection)) {
+                            return Collections.emptySet();
+                        }
                         this.logDebug(Message.WARNING__CONVERTER__IA__ITEMS__NO_SECTION, Logger.LogType.WARNING, Placeholder.of("file", configFile.sourceFile().getName()));
                         return Collections.emptySet();
                     }
