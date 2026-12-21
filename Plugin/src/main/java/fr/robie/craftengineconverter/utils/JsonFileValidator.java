@@ -4,7 +4,6 @@ import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.manager.FileCacheManager;
 import fr.robie.craftengineconverter.api.progress.BukkitProgressBar;
-import fr.robie.craftengineconverter.api.utils.MinecraftVersion;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.utils.validation.AtlasSprites;
 import fr.robie.craftengineconverter.utils.validation.ModelReferenceChecker;
@@ -77,32 +76,18 @@ public class JsonFileValidator {
      */
     @Nullable
     private VanillaAssets prepareVanilla() {
-        String version = targetVersion();
-        if (version == null) return null;
-        VanillaAssets vanilla = new VanillaAssets(this.plugin.getDataFolder().toPath().resolve("cache").resolve("vanilla"), version);
-        if (vanilla.isReady()) return vanilla;
+        VanillaAssets vanilla = VanillaAssets.forDataFolder(this.plugin.getDataFolder().toPath());
+        if (vanilla == null || vanilla.isReady()) return vanilla;
 
         boolean mayDownload = Configuration.get(Keys.VANILLA_ASSETS_DOWNLOAD);
         if (mayDownload && Bukkit.isPrimaryThread()) {
             if (vanilla.prepare(false)) return vanilla;
-            Logger.info("The vanilla files of Minecraft " + version + " are downloading in the background;"
+            Logger.info("The vanilla files of Minecraft " + vanilla.version() + " are downloading in the background;"
                     + " vanilla references are checked from the next conversion on.");
             Thread.ofVirtual().name("craftengineconverter-vanilla-assets").start(() -> vanilla.prepare(true));
             return null;
         }
         return vanilla.prepare(mayDownload) ? vanilla : null;
-    }
-
-    /** The configured version, else the server's, or null without either. */
-    @Nullable
-    private static String targetVersion() {
-        String configured = Configuration.get(Keys.VANILLA_ASSETS_VERSION);
-        if (configured != null && !configured.isBlank() && !configured.equalsIgnoreCase("auto")) {
-            return configured.trim();
-        }
-        MinecraftVersion current = MinecraftVersion.getCurrentVersion();
-        String version = current.toString();
-        return version.startsWith("0.") ? null : version;
     }
 
     private static void log(@NotNull ModelReferenceChecker.Report report, @Nullable VanillaAssets vanilla) {

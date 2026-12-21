@@ -56,6 +56,14 @@ command:
   clear-files-cache:
     description: Leert den Datei-Cache. Mit --all wird alles gelöscht, sonst nur Stale-Files.
     complete: "§aCache geleert! §e%cleared_files%§a Dateien in §c%time%§a gelöscht."
+  vanilla-assets:
+    description: Zeigt die Vanilla-Dateien, mit denen konvertierte Packs geprüft werden. Mit --download herunterladen, mit --clear löschen, mit beidem neu herunterladen.
+    no-version: "§cKeine Minecraft-Version bekannt. Setz §evanilla-assets.version§c in der config.yml."
+    ready: "§aDie Vanilla-Dateien von Minecraft §e%version%§a sind bereit: §e%files%§a Dateien in §7%folder%§a."
+    missing: "§eDie Vanilla-Dateien von Minecraft §6%version%§e fehlen noch. Nutz §6--download§e oder leg das Client-Jar nach §7%jar%§e."
+    cleared: "§aVanilla-Dateien von Minecraft §e%version%§a gelöscht."
+    downloading: "§7Bereite die Vanilla-Dateien von Minecraft §f%version%§7 vor..."
+    failed: "§cDie Vanilla-Dateien von Minecraft %version% konnten nicht vorbereitet werden. Schau in die Konsole."
   world-converter:
     description: Konvertiert Blöcke in der Welt ins CraftEngine-Format.
     start: "§aWelt-Konvertierung für §e%chunks%§a Chunks gestartet..."

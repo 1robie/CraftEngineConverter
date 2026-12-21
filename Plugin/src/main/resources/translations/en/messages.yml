@@ -57,6 +57,14 @@ command:
   clear-files-cache:
     description: Clears the file cache used by the plugin. Add --all to clear all cached files else only stale files will be cleared.
     complete: "§aCleared §e%cleared_files%§a files from the cache in §c%time%§a."
+  vanilla-assets:
+    description: Shows the vanilla files used to check converted packs. Add --download to fetch them, --clear to delete them, or both to fetch them again.
+    no-version: "§cNo Minecraft version is known. Set §evanilla-assets.version§c in config.yml."
+    ready: "§aThe vanilla files of Minecraft §e%version%§a are ready: §e%files%§a files in §7%folder%§a."
+    missing: "§eThe vanilla files of Minecraft §6%version%§e are not there yet. Add §6--download§e, or drop the client jar at §7%jar%§e."
+    cleared: "§aDeleted the vanilla files of Minecraft §e%version%§a."
+    downloading: "§7Preparing the vanilla files of Minecraft §f%version%§7..."
+    failed: "§cCould not prepare the vanilla files of Minecraft %version%. Check the console."
   world-converter:
     description: Converts world blocks from other plugins to CraftEngine format.
     start: "§aStarting world conversion for §e%chunks%§a chunks..."

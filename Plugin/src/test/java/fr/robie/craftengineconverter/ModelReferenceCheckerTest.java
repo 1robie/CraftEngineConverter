@@ -105,6 +105,20 @@ class ModelReferenceCheckerTest {
     }
 
     @Test
+    void clearingDeletesTheCacheAndAllowsAFreshImport() throws IOException {
+        VanillaAssets vanilla = this.vanilla("assets/minecraft/textures/block/stone.png", "assets/minecraft/models/block/a.json");
+        // The two assets and version.json; the completion marker is not counted.
+        assertEquals(3, vanilla.fileCount());
+        assertTrue(vanilla.clear());
+        assertFalse(vanilla.isReady());
+        assertFalse(vanilla.has("assets/minecraft/textures/block/stone.png"));
+        assertFalse(Files.exists(vanilla.folder()));
+        assertFalse(vanilla.clear());
+        assertTrue(vanilla.importJar(this.clientJar("assets/minecraft/textures/block/dirt.png")));
+        assertTrue(vanilla.has("assets/minecraft/textures/block/dirt.png"));
+    }
+
+    @Test
     void aJarWithNothingKeptIsNotACache() throws IOException {
         VanillaAssets vanilla = new VanillaAssets(this.temp.resolve("cache"), "1.21.11");
         assertFalse(vanilla.importJar(this.clientJar()));

@@ -64,6 +64,14 @@ public enum Message implements fr.robie.messageflow.model.Message {
     COMMAND__CLEAR_FILES_CACHE__DESCRIPTION("command.clear-files-cache.description", "Clears the file cache used by the plugin. Add --all to clear all cached files else only stale files will be cleared."),
     COMMAND__CLEAR_FILES_CACHE__COMPLETE("command.clear-files-cache.complete", "§aCleared §e%cleared_files%§a files from the cache in §c%time%§a."),
 
+    COMMAND__VANILLA_ASSETS__DESCRIPTION("command.vanilla-assets.description", "Shows the vanilla files used to check converted packs. Add --download to fetch them, --clear to delete them, or both to fetch them again."),
+    COMMAND__VANILLA_ASSETS__NO_VERSION("command.vanilla-assets.no-version", "§cNo Minecraft version is known. Set §evanilla-assets.version§c in config.yml."),
+    COMMAND__VANILLA_ASSETS__READY("command.vanilla-assets.ready", "§aThe vanilla files of Minecraft §e%version%§a are ready: §e%files%§a files in §7%folder%§a."),
+    COMMAND__VANILLA_ASSETS__MISSING("command.vanilla-assets.missing", "§eThe vanilla files of Minecraft §6%version%§e are not there yet. Add §6--download§e, or drop the client jar at §7%jar%§e."),
+    COMMAND__VANILLA_ASSETS__CLEARED("command.vanilla-assets.cleared", "§aDeleted the vanilla files of Minecraft §e%version%§a."),
+    COMMAND__VANILLA_ASSETS__DOWNLOADING("command.vanilla-assets.downloading", "§7Preparing the vanilla files of Minecraft §f%version%§7..."),
+    COMMAND__VANILLA_ASSETS__FAILED("command.vanilla-assets.failed", "§cCould not prepare the vanilla files of Minecraft %version%. Check the console."),
+
     COMMAND__WORLD_CONVERTER__DESCRIPTION("command.world-converter.description", "Converts world blocks from other plugins to CraftEngine format."),
     COMMAND__WORLD_CONVERTER__START("command.world-converter.start", "§aStarting world conversion for §e%chunks%§a chunks..."),
     COMMAND__WORLD_CONVERTER__COMPLETE("command.world-converter.complete", "§aWorld conversion completed! Processed §e%chunks%§a chunks with §e%blocks%§a blocks and §e%furniture%§a furnitures converted in §c%time%§a."),

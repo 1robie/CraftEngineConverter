@@ -3,6 +3,9 @@ package fr.robie.craftengineconverter.utils.vanilla;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import fr.robie.craftengineconverter.api.configuration.Configuration;
+import fr.robie.craftengineconverter.api.configuration.Keys;
+import fr.robie.craftengineconverter.api.utils.MinecraftVersion;
 import fr.robie.messageflow.logger.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +62,9 @@ public final class VanillaAssets {
     /** Bump the number when {@link #KEPT_FOLDERS} changes, so existing caches are rebuilt. */
     private static final String COMPLETE_MARKER = ".complete-1";
 
+    /** One instance per cache folder, so two callers never extract into the same temporary folder at once. */
+    private static final Map<Path, VanillaAssets> INSTANCES = new ConcurrentHashMap<>();
+
     private final Path folder;
     private final Path localJar;
     private final String version;
@@ -74,6 +80,30 @@ public final class VanillaAssets {
         this.localJar = cacheFolder.resolve(version + ".jar");
         this.version = version;
         this.ready = Files.exists(this.folder.resolve(COMPLETE_MARKER));
+    }
+
+    /**
+     * The shared instance for the version the plugin targets, cached in {@code <dataFolder>/cache/vanilla}.
+     *
+     * @return the instance, or null when no version is known (no server and nothing configured)
+     */
+    @Nullable
+    public static VanillaAssets forDataFolder(@NotNull Path dataFolder) {
+        String version = targetVersion();
+        if (version == null) return null;
+        Path cacheFolder = dataFolder.resolve("cache").resolve("vanilla").toAbsolutePath().normalize();
+        return INSTANCES.computeIfAbsent(cacheFolder.resolve(version), key -> new VanillaAssets(cacheFolder, version));
+    }
+
+    /** {@code vanilla-assets.version}, else the server's version, or null without either. */
+    @Nullable
+    public static String targetVersion() {
+        String configured = Configuration.get(Keys.VANILLA_ASSETS_VERSION);
+        if (configured != null && !configured.isBlank() && !configured.equalsIgnoreCase("auto")) {
+            return configured.trim();
+        }
+        String version = MinecraftVersion.getCurrentVersion().toString();
+        return version.startsWith("0.") ? null : version;
     }
 
     public boolean isReady() {
@@ -246,6 +276,34 @@ public final class VanillaAssets {
                 deleteRecursively(temporary);
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /**
+     * Deletes the cache of this version, so the next {@link #prepare} imports or downloads it again.
+     *
+     * @return true if there was a cache to delete
+     */
+    public synchronized boolean clear() {
+        boolean existed = Files.exists(this.folder);
+        try {
+            this.ready = false;
+            this.lookups.clear();
+            deleteRecursively(this.folder);
+            return existed;
+        } catch (IOException e) {
+            Logger.warn("Could not delete the vanilla files in " + this.folder + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** How many files the cache holds, for status messages. */
+    public long fileCount() {
+        if (!this.ready) return 0;
+        try (Stream<Path> files = Files.walk(this.folder)) {
+            return files.filter(Files::isRegularFile).count() - 1; // the completion marker
+        } catch (IOException e) {
+            return 0;
         }
     }
 

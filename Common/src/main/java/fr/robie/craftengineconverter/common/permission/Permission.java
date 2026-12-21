@@ -7,6 +7,7 @@ public enum Permission {
     COMMAND_RELOAD("Allows the user to reload the plugin configuration."),
     COMMAND_CONVERT("Allows the user to convert assets for CraftEngine"),
     COMMAND_CLEARFILESCACHE("Allows the user to clear the file cache used by the plugin."),
+    COMMAND_VANILLAASSETS("Allows the user to download, check and delete the cached vanilla files"),
     COMMAND_WORLDCONVERTER("Allows the user to convert world blocks from other plugins"),
     COMMAND_WORLDCONVERTER_START("Allows the user to start a world conversion process"),
     COMMAND_WORLDCONVERTER_CLEAR_CACHED_CHUNKS("Allows the user to clear processed chunks cache"),

@@ -57,6 +57,14 @@ command:
   clear-files-cache:
     description: Efface le cache de fichiers utilisé par le plugin. Ajoutez --all pour effacer tous les fichiers mis en cache, sinon seuls les fichiers obsolètes seront effacés.
     complete: "§aEffacé §e%cleared_files%§a fichiers du cache en §c%time%§a."
+  vanilla-assets:
+    description: Affiche les fichiers vanilla utilisés pour vérifier les packs convertis. Ajoutez --download pour les télécharger, --clear pour les supprimer, ou les deux pour les télécharger à nouveau.
+    no-version: "§cAucune version de Minecraft n'est connue. Définissez §evanilla-assets.version§c dans config.yml."
+    ready: "§aLes fichiers vanilla de Minecraft §e%version%§a sont prêts : §e%files%§a fichiers dans §7%folder%§a."
+    missing: "§eLes fichiers vanilla de Minecraft §6%version%§e ne sont pas encore là. Ajoutez §6--download§e, ou déposez le jar du client dans §7%jar%§e."
+    cleared: "§aFichiers vanilla de Minecraft §e%version%§a supprimés."
+    downloading: "§7Préparation des fichiers vanilla de Minecraft §f%version%§7..."
+    failed: "§cImpossible de préparer les fichiers vanilla de Minecraft %version%. Consultez la console."
   world-converter:
     description: Convertit les blocs du monde d'autres plugins au format CraftEngine.
     start: "§aDébut de la conversion du monde pour §e%chunks%§a chunks..."
