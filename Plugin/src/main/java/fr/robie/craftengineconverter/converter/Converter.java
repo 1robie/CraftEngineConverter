@@ -548,8 +548,7 @@ public abstract class Converter extends ObjectUtils {
                               String newName) {
         public boolean matches(String path) {
             if (this.originalPath.contains("*")) {
-                String regex = this.originalPath.replace("*", ".*");
-                return path.matches(regex);
+                return path.matches(wildcardRegex(this.originalPath, ".*"));
             } else {
                 return path.equals(this.originalPath) || path.startsWith(this.originalPath + "/");
             }
@@ -557,8 +556,7 @@ public abstract class Converter extends ObjectUtils {
 
         public String apply(String path) {
             if (this.originalPath.contains("*")) {
-                String regex = this.originalPath.replace("*", "(.*)");
-                String matched = path.replaceFirst(regex, "$1");
+                String matched = path.replaceFirst(wildcardRegex(this.originalPath, "(.*)"), "$1");
                 if (this.targetPath.contains("$1")) {
                     return this.targetPath.replace("$1", matched);
                 } else {
@@ -573,6 +571,21 @@ public abstract class Converter extends ObjectUtils {
                 }
             }
             return path;
+        }
+
+        /**
+         * The regex for a mapping path whose only special character is {@code *}. Everything else is literal: a
+         * {@code .} in {@code item.v2/*} matched any character, and a {@code (} or {@code +} in a folder name made
+         * the pattern fail to compile, which aborted the copy of the whole pack.
+         */
+        static String wildcardRegex(String wildcardPath, String star) {
+            StringBuilder regex = new StringBuilder();
+            String[] literals = wildcardPath.split("\\*", -1);
+            for (int i = 0; i < literals.length; i++) {
+                if (i > 0) regex.append(star);
+                if (!literals[i].isEmpty()) regex.append(java.util.regex.Pattern.quote(literals[i]));
+            }
+            return regex.toString();
         }
     }
 
