@@ -12,6 +12,7 @@ import fr.robie.craftengineconverter.api.manager.FileCacheManager;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.database.migrations.WorldBlockConverterHistorical;
 import fr.robie.craftengineconverter.database.migrations.WorldEntityConverterHistorical;
+import fr.robie.craftengineconverter.database.migrations.WorldEntityConverterHistoricalLongNbt;
 import fr.robie.craftengineconverter.utils.TypedCache;
 import fr.robie.yamllibrary.file.YamlConfiguration;
 import org.jetbrains.annotations.NotNull;
@@ -88,6 +89,7 @@ public class DataBaseManager implements StorageManager {
         MigrationManager.setMigrationTableName("cec_migrations");
         MigrationManager.registerMigration(new WorldBlockConverterHistorical());
         MigrationManager.registerMigration(new WorldEntityConverterHistorical());
+        MigrationManager.registerMigration(new WorldEntityConverterHistoricalLongNbt());
 
         File file = new File(this.plugin.getDataFolder(), "database-config.yml");
         if (!file.exists()) {

@@ -16,7 +16,8 @@ public class EntityHistory {
     @Column("location")
     private final String location;
 
-    @Column("nbt")
+    // An entity's whole NBT runs well past 255 characters, which MySQL and MariaDB would refuse or cut.
+    @Column(value = "nbt", type = "longtext")
     private final String nbt;
     @Column("reverted")
     private final Boolean reverted;
