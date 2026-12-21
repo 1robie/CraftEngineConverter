@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** ItemsAdder item settings run through the real item converter, read back as the CraftEngine YAML it writes. */
 class IAItemConversionTest {
@@ -54,5 +55,30 @@ class IAItemConversionTest {
         assertEquals(4, item.getInt("data.components.minecraft:food.nutrition"),
                 "ItemsAdder defaults saturation to 0; the food component was dropped");
         assertEquals(0.0, item.getDouble("data.components.minecraft:food.saturation"));
+    }
+
+    @Test
+    void aCrossPlantWithoutAnIconStillHasAnItemModel() throws Exception {
+        ConfigurationSection item = convert("""
+                item:
+                  graphics:
+                    parent: cross
+                    textures:
+                      cross: block/flower
+                  specific_properties:
+                    block:
+                      placed_model:
+                        type: REAL_NOTE
+                """, IAItemsConverter::convertItemTexture);
+        // The generation is stored as a plain map, so read the item's model back as the YAML CraftEngine gets.
+        String yaml = ((YamlConfiguration) item.getRoot()).saveToString();
+        assertTrue(yaml.contains("""
+                    model:
+                      path: test:item/item
+                      generation:
+                        parent: minecraft:item/generated
+                        textures:
+                          layer0: test:block/flower
+                """), "without graphics.icon the item had no model and showed as its bare material:\n" + yaml);
     }
 }

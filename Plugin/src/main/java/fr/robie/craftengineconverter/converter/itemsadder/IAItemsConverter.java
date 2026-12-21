@@ -1337,6 +1337,20 @@ public class IAItemsConverter extends ItemConverter {
 
         crossTexture = this.namespaced(crossTexture, this.namespace);
 
+        if (this.craftEngineItemsConfiguration.getModelConfiguration() == null) {
+            // Without graphics.icon the item had no model at all and showed as its bare material: draw the cross
+            // texture flat, as a vanilla sapling's item does. Its own path, since the block model takes the texture's.
+            String itemModelPath = this.namespaced("item/" + this.itemId.split(":", 2)[1], this.namespace);
+            if (itemModelPath.equals(crossTexture)) {
+                itemModelPath = itemModelPath + "_item";
+            }
+            SimpleModelConfiguration itemModel = new SimpleModelConfiguration(itemModelPath);
+            GenerationConfiguration itemGeneration = new GenerationConfiguration("minecraft:item/generated");
+            itemGeneration.addTexture("layer0", crossTexture);
+            itemModel.setGeneration(itemGeneration);
+            this.craftEngineItemsConfiguration.setModelConfiguration(itemModel);
+        }
+
         // With the item's block settings: hardness, sounds and light applied to cross plants as to any block.
         BlockConfiguration blockConfiguration = this.newConfiguredBlock();
 
