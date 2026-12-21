@@ -21,7 +21,8 @@ public class CustomHitbox extends BaseHitbox {
         data.put("type", "custom");
         super.serialize(data);
         if (this.scale != 5) data.put("scale", this.scale);
-        if (this.entityType != EntityType.SLIME) data.put("entity-type", this.entityType);
+        // CraftEngine reads an identifier; the enum itself is written as a YAML object tag nothing can read.
+        if (this.entityType != EntityType.SLIME) data.put("entity-type", this.entityType.getKey().toString());
         return data;
     }
 }
