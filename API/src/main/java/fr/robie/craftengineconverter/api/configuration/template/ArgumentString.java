@@ -87,7 +87,8 @@ public interface ArgumentString {
     final class Placeholder implements ArgumentString {
         private final String name;
         private final String rawText;
-        private final String fallback;
+        /** Parsed once here, since it may itself hold placeholders and a template is resolved once per item. */
+        private final ArgumentString fallback;
         private final boolean hasFallback;
         private final boolean capitalize;
         private final boolean upperCase;
@@ -118,7 +119,7 @@ public interface ArgumentString {
                 this.hasFallback = false;
             } else {
                 namePart = content.substring(0, separator);
-                this.fallback = unquote(content.substring(separator + 2));
+                this.fallback = parse(unquote(content.substring(separator + 2)));
                 this.hasFallback = true;
             }
 
@@ -159,7 +160,7 @@ public interface ArgumentString {
                 value = argument.resolve(node, arguments);
             } else if (this.hasFallback) {
                 // The fallback is itself a config string, so it may reference further placeholders.
-                value = parse(this.fallback).resolve(node, arguments);
+                value = this.fallback.resolve(node, arguments);
             } else {
                 // Unbound resolves to null, dropping the entry, rather than failing.
                 //
