@@ -518,14 +518,15 @@ public class IAItemsConverter extends ItemConverter {
     @Override
     public void convertFood() {
         // ItemsAdder reads a food section first and then consumable, and the saturation from saturation or
-        // saturation_modifier.
+        // saturation_modifier. Both default to 0 there, and the food component is always written: defaulting them
+        // to -1 here dropped the food component of every item that left saturation out.
         ConfigurationSection consumableSection = this.iaItemSection.getConfigurationSection("food");
         if (this.isNull(consumableSection)) {
             consumableSection = this.iaItemSection.getConfigurationSection("consumable");
         }
         if (this.isNotNull(consumableSection)) {
-            int nutrition = consumableSection.getInt("nutrition", -1);
-            float saturation = (float) consumableSection.getDouble("saturation", consumableSection.getDouble("saturation_modifier", -1.0));
+            int nutrition = consumableSection.getInt("nutrition", 0);
+            float saturation = (float) consumableSection.getDouble("saturation", consumableSection.getDouble("saturation_modifier", 0.0));
             if (nutrition >= 0 && saturation >= 0) {
                 this.craftEngineItemsConfiguration.addItemConfiguration(
                         new FoodConfiguration(nutrition, saturation, consumableSection.getBoolean("can_always_eat", false)));
