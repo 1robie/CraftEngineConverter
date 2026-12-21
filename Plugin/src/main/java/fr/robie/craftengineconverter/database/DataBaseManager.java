@@ -345,7 +345,7 @@ public class DataBaseManager implements StorageManager {
             table.where("block_x", blockX);
             table.where("block_y", blockY);
             table.where("block_z", blockZ);
-            table.orderByDesc("created_at");
+            table.orderByDesc("id");
         });
 
         return results.isEmpty() ? Optional.empty() : Optional.of(results.getFirst());
@@ -372,7 +372,7 @@ public class DataBaseManager implements StorageManager {
             table.where("block_y", blockY);
             table.where("block_z", blockZ);
             table.where("reverted", false);
-            table.orderByDesc("created_at");
+            table.orderByDesc("id");
         });
 
         return !results.isEmpty();
