@@ -32,12 +32,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand<CraftEngineConverter> {
     /** Rows restored per scheduled tick. */
     private static final int PAGE_SIZE = 50;
+    /**
+     * The longest a page's region tasks may take. A task that never runs, say in a world unloaded meanwhile, would
+     * otherwise hold the restore open for good, and with it the guard against a second one.
+     */
+    private static final long PAGE_TIMEOUT_MINUTES = 5;
 
     private final MessageFormatter<CraftEngineConverterPlugin, ?> messageFormatter;
     private final AtomicBoolean running = new AtomicBoolean();
@@ -178,6 +184,8 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
             }
 
             List<Long> restoredIds = Collections.synchronizedList(new ArrayList<>(page.size()));
+            // Set once the page is given up on, so a task that runs after its timeout restores nothing unrecorded.
+            AtomicBoolean abandoned = new AtomicBoolean();
             List<CompletableFuture<Void>> tasks = new ArrayList<>(page.size());
             long lastId = afterId;
             for (BlockHistory history : page) {
@@ -193,6 +201,9 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
 
                 Location location = new Location(world, history.getBlockX(), history.getBlockY(), history.getBlockZ());
                 tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
+                    if (abandoned.get()) {
+                        return;
+                    }
                     try {
                         BlockRestore result = this.restoreBlock(location, history);
                         if (result == BlockRestore.FAILED) {
@@ -213,9 +224,15 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
 
             // A page that restored nothing would otherwise be read for ever, since nothing was marked reverted.
             long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
-            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
-                    scheduler.runAsync(() -> this.guard(sender, () -> {
-                        storage.markBlocksAsReverted(restoredIds);
+            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new))
+                    .orTimeout(PAGE_TIMEOUT_MINUTES, TimeUnit.MINUTES)
+                    .whenComplete((ignored, error) -> scheduler.runAsync(() -> this.guard(sender, () -> {
+                        abandoned.set(true);
+                        // Marked even on a timeout: what was restored stays restored, and must not be again.
+                        storage.markBlocksAsReverted(List.copyOf(restoredIds));
+                        if (error != null) {
+                            throw new IllegalStateException("A page of blocks did not finish restoring", error);
+                        }
                         this.restoreBlockPage(sender, builder, progress, nextId);
                     })));
         }));
@@ -235,6 +252,8 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
             }
 
             List<Long> restoredIds = Collections.synchronizedList(new ArrayList<>(page.size()));
+            // Set once the page is given up on, so a task that runs after its timeout restores nothing unrecorded.
+            AtomicBoolean abandoned = new AtomicBoolean();
             List<CompletableFuture<Void>> tasks = new ArrayList<>(page.size());
             long lastId = afterId;
             for (EntityHistory entityHistory : page) {
@@ -249,6 +268,9 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                 }
 
                 tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
+                    if (abandoned.get()) {
+                        return;
+                    }
                     try {
                         // Built before the furniture is removed: NBT the server can no longer read would otherwise
                         // leave neither the furniture nor the original entity.
@@ -268,9 +290,14 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
             }
 
             long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
-            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
-                    scheduler.runAsync(() -> this.guard(sender, () -> {
-                        storage.markEntitiesAsReverted(restoredIds);
+            CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new))
+                    .orTimeout(PAGE_TIMEOUT_MINUTES, TimeUnit.MINUTES)
+                    .whenComplete((ignored, error) -> scheduler.runAsync(() -> this.guard(sender, () -> {
+                        abandoned.set(true);
+                        storage.markEntitiesAsReverted(List.copyOf(restoredIds));
+                        if (error != null) {
+                            throw new IllegalStateException("A page of entities did not finish restoring", error);
+                        }
                         this.restoreEntityPage(sender, builder, progress, nextId);
                     })));
         }));
