@@ -92,6 +92,7 @@ public enum Message implements fr.robie.messageflow.model.Message {
     COMMAND__WORLD_CONVERTER__RESTORE__ALL__CONFIRM("command.world-converter.restore.all.confirm", "§eThis will restore §c%count%§e converted blocks/entities. Use §a--confirm§e to proceed."),
     COMMAND__WORLD_CONVERTER__RESTORE__ALL__START("command.world-converter.restore.all.start", "§aStarting restoration of §e%count%§a blocks/entities..."),
     COMMAND__WORLD_CONVERTER__RESTORE__ALL__COMPLETE("command.world-converter.restore.all.complete", "§aRestored §e%restored%§a/§e%total%§a blocks/entities in §c%time%§a."),
+    COMMAND__WORLD_CONVERTER__RESTORE__ALL__FAILED("command.world-converter.restore.all.failed", "§cThe restore stopped on an error before it was done. Check the console, then run it again to restore what is left."),
     COMMAND__WORLD_CONVERTER__RESTORE__ALL__NONE("command.world-converter.restore.all.none", "§eThere are no converted blocks or entities to restore."),
     COMMAND__WORLD_CONVERTER__RESTORE__DATABASE_DISABLED("command.world-converter.restore.database-disabled", "§cDatabase is not enabled. Restoration requires database history."),
 

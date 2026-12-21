@@ -59,6 +59,8 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
      * <p>
      * Paging by id rather than by offset is what keeps the walk correct while it marks rows reverted underneath
      * itself: with an OFFSET, every page already passed would shift and the walk would skip rows.
+     *
+     * @throws HistoryQueryException when the page cannot be read
      */
     @NotNull
     public List<BlockHistory> nextActiveBlockPage(long afterId, int limit) {
@@ -80,7 +82,11 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
         return page;
     }
 
-    /** Marks the given block conversions reverted in one statement, rather than a round trip per row. */
+    /**
+     * Marks the given block conversions reverted in one statement, rather than a round trip per row.
+     *
+     * @throws HistoryQueryException when the update fails
+     */
     public void markBlocksAsReverted(@NotNull Collection<Long> ids) {
         this.markAsReverted(BLOCK_TABLE, ids);
     }
@@ -95,6 +101,16 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
 
     public void markAllEntitiesAsReverted() {
         this.markAllAsReverted(ENTITY_TABLE);
+    }
+
+    /**
+     * A page read or a revert that failed. Thrown rather than logged: an empty page reads as "nothing left", so a
+     * swallowed failure made a restore report itself complete with rows still converted.
+     */
+    public static final class HistoryQueryException extends RuntimeException {
+        public HistoryQueryException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     // --- plumbing ---------------------------------------------------------------------------------------------
@@ -134,7 +150,7 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
                 }
             }
         } catch (Exception e) {
-            Logger.error("Failed to read a page of active conversions from " + table, e);
+            throw new HistoryQueryException("Failed to read a page of active conversions from " + table, e);
         }
     }
 
@@ -157,7 +173,7 @@ public class ConversionHistoryQueries implements ActiveConversionReader {
             }
             statement.executeUpdate();
         } catch (Exception e) {
-            Logger.error("Failed to mark a page of conversions as reverted in " + table, e);
+            throw new HistoryQueryException("Failed to mark a page of conversions as reverted in " + table, e);
         }
     }
 

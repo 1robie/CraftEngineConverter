@@ -165,7 +165,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
 
         // Read off the main thread: a page per tick against a remote database would otherwise stall the server for
         // a round trip every tick, for as long as the restore runs.
-        scheduler.runAsync(() -> this.guard(() -> {
+        scheduler.runAsync(() -> this.guard(sender, () -> {
             if (afterId == 0L) {
                 // History is buffered for up to a minute before it is written; without this, a restore run soon
                 // after a conversion reads none of it and leaves those blocks converted.
@@ -214,7 +214,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
             // A page that restored nothing would otherwise be read for ever, since nothing was marked reverted.
             long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
             CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
-                    scheduler.runAsync(() -> this.guard(() -> {
+                    scheduler.runAsync(() -> this.guard(sender, () -> {
                         storage.markBlocksAsReverted(restoredIds);
                         this.restoreBlockPage(sender, builder, progress, nextId);
                     })));
@@ -226,7 +226,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         ServerProfile serverProfile = this.plugin.getServerProfile();
         FoliaCompatibilityManager scheduler = this.plugin.getFoliaCompatibilityManager();
 
-        scheduler.runAsync(() -> this.guard(() -> {
+        scheduler.runAsync(() -> this.guard(sender, () -> {
             List<EntityHistory> page = storage.nextActiveEntityPage(afterId, PAGE_SIZE);
             if (page.isEmpty()) {
                 this.running.set(false);
@@ -269,7 +269,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
 
             long nextId = lastId > afterId ? lastId : afterId + PAGE_SIZE;
             CompletableFuture.allOf(tasks.toArray(CompletableFuture[]::new)).whenComplete((ignored, error) ->
-                    scheduler.runAsync(() -> this.guard(() -> {
+                    scheduler.runAsync(() -> this.guard(sender, () -> {
                         storage.markEntitiesAsReverted(restoredIds);
                         this.restoreEntityPage(sender, builder, progress, nextId);
                     })));
@@ -301,13 +301,15 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         }
     }
 
-    /** Runs one step of a restore; if it fails, the restore ends and can be started again. */
-    private void guard(Runnable step) {
+    /** Runs one step of a restore; if it fails, the restore ends, says so, and can be started again. */
+    private void guard(CommandSender sender, Runnable step) {
         try {
             step.run();
         } catch (Throwable throwable) {
             this.running.set(false);
             Logger.error("The restore stopped on an error; run it again to restore what is left", throwable);
+            this.plugin.getFoliaCompatibilityManager().runNextTick(() ->
+                    this.messageFormatter.sendMessage(Message.COMMAND__WORLD_CONVERTER__RESTORE__ALL__FAILED, sender));
         }
     }
 

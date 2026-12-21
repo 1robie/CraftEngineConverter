@@ -88,6 +88,7 @@ command:
         confirm: "§eThis will restore §c%count%§e converted blocks/entities. Use §a--confirm§e to proceed."
         start: "§aStarting restoration of §e%count%§a blocks/entities..."
         complete: "§aRestored §e%restored%§a/§e%total%§a blocks/entities in §c%time%§a."
+        failed: "§cThe restore stopped on an error before it was done. Check the console, then run it again to restore what is left."
         none: "§eThere are no converted blocks or entities to restore."
       database-disabled: "§cDatabase is not enabled. Restoration requires database history."
 message:

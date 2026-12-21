@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -180,6 +181,18 @@ class ConversionHistoryQueriesTest {
         assertEquals(10, second.size());
         assertFalse(second.stream().anyMatch(history -> history.getId() <= afterId), "no row is served twice");
         assertEquals(30, activeBlockCount(), "and nothing was reverted along the way");
+    }
+
+    @Test
+    void aFailedReadOrRevertIsThrownNotTakenForTheEnd() throws Exception {
+        try (Statement statement = this.connection.createStatement()) {
+            statement.executeUpdate("DROP TABLE " + ConversionHistoryQueries.BLOCK_TABLE);
+        }
+        // An empty page would have the restore report itself complete with every row still converted.
+        assertThrows(ConversionHistoryQueries.HistoryQueryException.class,
+                () -> this.queries.nextActiveBlockPage(0L, 10));
+        assertThrows(ConversionHistoryQueries.HistoryQueryException.class,
+                () -> this.queries.markBlocksAsReverted(List.of(1L, 2L)));
     }
 
     @Test

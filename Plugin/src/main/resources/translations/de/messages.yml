@@ -87,6 +87,7 @@ command:
         confirm: "§eDamit setzt du §c%count%§e Objekte zurück. Tipp §a--confirm§e zum Bestätigen."
         start: "§aAlles klar, stelle §e%count%§a Objekte wieder her..."
         complete: "§aFertig! §e%restored%§a von §e%total%§a Objekten in §c%time%§a wiederhergestellt."
+        failed: "§cDie Wiederherstellung ist mit einem Fehler abgebrochen. Schau in die Konsole und starte sie dann neu für den Rest."
         none: "§eGibt nix zum Wiederherstellen."
       database-disabled: "§cOhne Datenbank-History klappt das Restore nicht."
 message:
