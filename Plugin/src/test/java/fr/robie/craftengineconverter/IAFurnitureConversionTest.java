@@ -6,22 +6,23 @@ import fr.robie.craftengineconverter.converter.itemsadder.IAItemsConverter;
 import fr.robie.yamllibrary.ConfigurationSection;
 import fr.robie.yamllibrary.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 /** ItemsAdder furniture run through the real converter, read back as the CraftEngine YAML it writes. */
 class IAFurnitureConversionTest {
 
     private static Converter converter() {
         return new Converter(null, "test", Plugins.ITEMS_ADDER) {
-            @Override public org.bukkit.Material getDefaultMaterial() { return org.bukkit.Material.PAPER; }
+            @Override public org.bukkit.@NonNull Material getDefaultMaterial() { return org.bukkit.Material.PAPER; }
             @Override public CompletableFuture<Void> convertItems(boolean async, Optional<Player> player) { return null; }
             @Override public CompletableFuture<Void> convertEmojis(boolean async, Optional<Player> player) { return null; }
             @Override public CompletableFuture<Void> convertImages(boolean async, Optional<Player> player) { return null; }
