@@ -39,7 +39,7 @@ import java.util.stream.Stream;
  * <p>
  * Without the vanilla files, references into {@code minecraft} the pack does not ship cannot be told apart from
  * mistakes. They are counted as unverified instead of reported, so a server without internet access does not get a
- * warning for every vanilla texture.
+ * warning for every vanilla texture, and they are not repaired either.
  */
 public final class ModelReferenceChecker {
 
@@ -288,6 +288,12 @@ public final class ModelReferenceChecker {
 
         Presence presence = this.presence(ref);
         if (presence == Presence.FOUND) return null;
+        if (presence == Presence.UNVERIFIABLE) {
+            // Without the vanilla files a minecraft reference may well be right; moving it to a look-alike in the
+            // pack would break a model that was fine.
+            report.unverified.add(ref.toString());
+            return null;
+        }
 
         for (AssetRef candidate : this.repairCandidates(model, ref, raw)) {
             if (this.presence(candidate) == Presence.FOUND) {
@@ -296,11 +302,7 @@ public final class ModelReferenceChecker {
             }
         }
 
-        if (presence == Presence.UNVERIFIABLE) {
-            report.unverified.add(ref.toString());
-        } else {
-            missing.computeIfAbsent(raw, k -> new LinkedHashSet<>()).add(model.id());
-        }
+        missing.computeIfAbsent(raw, k -> new LinkedHashSet<>()).add(model.id());
         return null;
     }
 

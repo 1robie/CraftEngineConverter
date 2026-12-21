@@ -329,6 +329,18 @@ class ModelReferenceCheckerTest {
     }
 
     @Test
+    void withoutVanillaAMinecraftReferenceIsNotRepaired() throws IOException {
+        // item/stick may be the vanilla stick; without the client's files there is no telling, so it is left alone.
+        this.texture("ns", "item/stick");
+        this.model("ns", "item/a", """
+                {"textures": {"layer0": "item/stick"}}""");
+        ModelReferenceChecker.Report report = this.check(null);
+        assertTrue(report.repairs.isEmpty(), () -> report.repairs.toString());
+        assertEquals(List.of("minecraft:item/stick"), List.copyOf(report.unverified));
+        assertEquals("item/stick", this.read("ns", "item/a").getAsJsonObject("textures").get("layer0").getAsString());
+    }
+
+    @Test
     void colonAndRepeatedNamespaceMistakesAreRepaired() throws IOException {
         this.texture("ns", "folder/texture");
         this.texture("ns", "plain");
@@ -356,7 +368,7 @@ class ModelReferenceCheckerTest {
         this.texture("ns", "item/épée");
         this.model("ns", "item/épée", """
                 {"textures": {"layer0": "item/épée"}, "name": "<épée>"}""");
-        this.check(null);
+        this.check(this.vanilla("assets/minecraft/textures/block/stone.png"));
         String written = Files.readString(this.pack().resolve("assets/ns/models/item/épée.json"), StandardCharsets.UTF_8);
         assertTrue(written.contains("\"ns:item/épée\""), written);
         assertTrue(written.contains("<épée>"), written);
