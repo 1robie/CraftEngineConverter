@@ -37,7 +37,8 @@ public interface TemplateArgument {
 
         if (value instanceof Map<?, ?> map) {
             Object type = map.get("type");
-            if (type instanceof String typeName) {
+            // CraftEngine's escape for a map that happens to have a "type" key of its own.
+            if (type instanceof String typeName && !map.containsKey("__skip_template_argument__")) {
                 return computed(stripNamespace(typeName), map);
             }
             return new Structural(map);
@@ -48,6 +49,17 @@ public interface TemplateArgument {
         return new Structural(value);
     }
 
+    /** The payload under its own name, or under {@code value}, which CraftEngine accepts for both. */
+    @Nullable
+    private static Object payload(Map<?, ?> map, String name) {
+        return map.containsKey(name) ? map.get(name) : map.get("value");
+    }
+
+    private static List<?> asList(@Nullable Object value) {
+        if (value instanceof List<?> list) return list;
+        return value == null ? List.of() : List.of(value);
+    }
+
     private static String stripNamespace(String type) {
         int colon = type.indexOf(':');
         return (colon < 0 ? type : type.substring(colon + 1)).toLowerCase(Locale.ROOT);
@@ -56,7 +68,11 @@ public interface TemplateArgument {
     private static TemplateArgument computed(String type, Map<?, ?> map) {
         return switch (type) {
             case "condition" -> new Condition(map);
-            case "plain", "object", "map", "list" -> new Structural(map);
+            // CraftEngine reads these from a payload key beside "type", not from the map itself.
+            case "plain" -> new Structural(map.get("value") == null ? "" : String.valueOf(map.get("value")));
+            case "object" -> map.get("value") == null ? NULL : new Structural(map.get("value"));
+            case "map" -> new Structural(payload(map, "map") instanceof Map<?, ?> inner ? inner : Map.of());
+            case "list" -> new Structural(asList(payload(map, "list")));
             case "null" -> NULL;
             default -> {
                 Logger.warn("Unsupported template argument type '" + type + "' - treating it as plain data, which may leave a placeholder unresolved");

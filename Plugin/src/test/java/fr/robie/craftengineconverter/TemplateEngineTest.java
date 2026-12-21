@@ -115,6 +115,25 @@ class TemplateEngineTest {
     }
 
     @Test
+    void typedArgumentsResolveToTheirPayload() {
+        TemplateEngine engine = new TemplateEngine();
+        engine.register("t", map("plain", "${p}", "object", "${o}", "map", "${m}", "list", "${l}", "alt", "${alt}"));
+
+        Map<String, Object> out = asMap(engine.resolve("ns:id", map("template", "t", "arguments", map(
+                "p", map("type", "plain", "value", "oak"),
+                "o", map("type", "minecraft:object", "value", 3),
+                "m", map("type", "map", "map", map("a", 1)),
+                "l", map("type", "list", "list", List.of("x", "y")),
+                "alt", map("type", "list", "value", List.of("z"))))));
+
+        assertEquals("oak", out.get("plain"));
+        assertEquals(3, out.get("object"));
+        assertEquals(map("a", 1), out.get("map"));
+        assertEquals(List.of("x", "y"), out.get("list"));
+        assertEquals(List.of("z"), out.get("alt"));
+    }
+
+    @Test
     void appliesCasingModifiers() {
         TemplateEngine engine = new TemplateEngine();
         engine.register("t", map("cap", "${p^}", "upper", "${p^^}", "plain", "${p}"));
