@@ -32,7 +32,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class WorldConverterManager implements Listener {
-    private final Set<WorldConverter> converters = new HashSet<>();
+    /**
+     * In registration order. A block or entity two plugins both claim goes to the first converter that takes it, so a
+     * HashSet's order made which one won change from one start to the next.
+     */
+    private final Set<WorldConverter> converters = new LinkedHashSet<>();
     /**
      * Chunks already scanned this session, packed as x and z into one long per world.
      * <p>
