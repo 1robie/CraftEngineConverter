@@ -100,8 +100,8 @@ public class JsonFileValidator {
         logMissing("model", report.missingModels);
         logMissing("texture", report.missingTextures);
         for (Map.Entry<String, Set<String>> entry : report.undefinedVariables.entrySet()) {
-            Logger.warn("Model " + entry.getKey() + " uses texture variables nothing defines, which render as the"
-                    + " missing texture: " + String.join(", ", entry.getValue()));
+            Logger.warn("Model " + entry.getKey() + " has faces that render as the missing texture; set these"
+                    + " texture variables: " + String.join(", ", entry.getValue()));
         }
 
         StringBuilder summary = new StringBuilder("Checked ")

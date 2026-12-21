@@ -117,22 +117,32 @@ final class TextureVariables {
                 JsonElement texture = face.getValue().getAsJsonObject().get("texture");
                 if (!isString(texture)) continue;
                 String value = texture.getAsString();
-                if (value.startsWith("#") && !resolves(value, textures)) undefined.add(value);
+                if (!value.startsWith("#")) continue;
+                String deadEnd = deadEnd(value, textures);
+                if (deadEnd != null) undefined.add(deadEnd);
             }
         }
         return undefined;
     }
 
-    /** Follows {@code #a -> #b -> path}; false when a variable along the way is not set, or the chain loops. */
-    private static boolean resolves(String value, Map<String, String> textures) {
+    /**
+     * Follows {@code #a -> #b -> path}.
+     *
+     * @return null when it reaches a texture; else the variable that has to be set to fix it: the first one along the
+     * way that nothing sets (for {@code #up -> #end}, {@code #end}), or the face's own variable when the chain loops
+     */
+    @Nullable
+    private static String deadEnd(String faceVariable, Map<String, String> textures) {
         Set<String> seen = new HashSet<>();
+        String value = faceVariable;
         while (value.startsWith("#")) {
             String name = value.substring(1);
-            if (!seen.add(name)) return false;
-            value = textures.get(name);
-            if (value == null) return false;
+            if (!seen.add(name)) return faceVariable;
+            String next = textures.get(name);
+            if (next == null) return value;
+            value = next;
         }
-        return true;
+        return null;
     }
 
     private Optional<AssetRef> parentOf(@Nullable JsonObject json) {

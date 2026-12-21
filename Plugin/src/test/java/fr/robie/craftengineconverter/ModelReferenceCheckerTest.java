@@ -274,6 +274,18 @@ class ModelReferenceCheckerTest {
     }
 
     @Test
+    void theVariableToSetIsReportedNotTheFacesOwn() throws IOException {
+        // Like vanilla block/cube_column: the faces use #up and #down, which the template points at #end.
+        this.texture("ns", "block/a");
+        this.model("ns", "block/column", CUBE
+                .replace("\"#top\"", "\"#up\"")
+                .replace("{\"elements\"", "{\"textures\": {\"up\": \"#end\"}, \"elements\""));
+        this.model("ns", "block/a", """
+                {"parent": "ns:block/column", "textures": {"side": "ns:block/a"}}""");
+        assertEquals(Map.of("ns:block/a", Set.of("#end")), this.check(null).undefinedVariables);
+    }
+
+    @Test
     void aChainThatCannotBeReadIsNotJudged() throws IOException {
         this.model("ns", "block/a", """
                 {"parent": "block/cube_column", "textures": {"side": "block/stone"}}""");
