@@ -139,13 +139,23 @@ public class NexoConverter extends Converter {
                     ConfigurationSection itemSection = configFile.config().getConfigurationSection(rawItemId);
                     return itemSection == null ? null : templates.resolve(rawItemId, itemSection);
                 },
-                (configFile, rawItemId) -> configFile.sourceFile().getName().replace(".yml", "") + ":" + rawItemId
+                (configFile, rawItemId) -> nexoItemNamespace(configFile.sourceFile().getName()) + ":" + rawItemId
         );
         ctx.scanWithDependencies();
         ctx.convertInOrder(progress, (rawItemId, converter) ->
                 PluginNameMapper.getInstance().storeMapping(Plugins.NEXO, rawItemId, converter.getItemId())
         );
         ctx.saveAll(outputBase, this);
+    }
+
+    /**
+     * The namespace of the items of one Nexo file: its name without {@code .yml}, made a valid resource location
+     * namespace ({@code Furniture.yml} -> {@code furniture}, {@code my items.yml} -> {@code my_items}).
+     */
+    public static String nexoItemNamespace(String fileName) {
+        String name = fileName.endsWith(".yml") ? fileName.substring(0, fileName.length() - ".yml".length()) : fileName;
+        String namespace = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+        return namespace.isEmpty() ? "nexo" : namespace;
     }
 
     @Override
