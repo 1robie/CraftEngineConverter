@@ -972,6 +972,37 @@ public class NexoConverter extends Converter {
                 .setAttenuationDistance(attenuationDistance);
     }
 
+    /**
+     * Loads languages.yml keeping its keys whole: translation keys are dotted ({@code chat.greeting}), and the
+     * default '.' separator would turn each of them into nested sections.
+     */
+    private static YamlConfiguration loadNexoLanguages(File languagesFile) {
+        YamlConfiguration configuration = new YamlConfiguration();
+        configuration.options().pathSeparator('\n');
+        try {
+            configuration.load(languagesFile);
+        } catch (Exception e) {
+            Logger.error(Message.ERROR__CONVERTER__NEXO__LANGUAGES__LOAD_FAILURE, e, Placeholder.of("file", languagesFile.getAbsolutePath()));
+        }
+        return configuration;
+    }
+
+    /**
+     * The translations of one language, key to text. A section loaded with {@link #loadNexoLanguages} keeps dotted
+     * keys whole; a key written as nested sections is joined back with dots. Only text values are translations.
+     */
+    public static Map<String, String> nexoTranslations(ConfigurationSection langSection) {
+        char separator = langSection.getRoot() != null ? langSection.getRoot().options().pathSeparator() : '.';
+        Map<String, String> translations = new LinkedHashMap<>();
+        for (String path : langSection.getKeys(true)) {
+            if (langSection.isConfigurationSection(path)) continue;
+            Object value = langSection.get(path);
+            if (value == null) continue;
+            translations.put(path.replace(separator, '.'), String.valueOf(value));
+        }
+        return translations;
+    }
+
     private void convertLanguagesSync(Optional<Player> player) {
         File languagesFile = new File("plugins/" + this.converterName + "/languages.yml");
         File outputFile = new File(this.plugin.getDataFolder(), "converted/" + this.converterName + "/CraftEngine/resources/craftengineconverter/configuration/languages/languages.yml");
@@ -981,14 +1012,14 @@ public class NexoConverter extends Converter {
             return;
         }
 
-        YamlConfiguration yamlConfiguration = YamlConfiguration.loadConfiguration(languagesFile);
+        YamlConfiguration yamlConfiguration = loadNexoLanguages(languagesFile);
         Set<String> languagesKeys = yamlConfiguration.getKeys(false);
 
         int totalTranslations = 0;
         for (String langKey : languagesKeys) {
             ConfigurationSection langSection = yamlConfiguration.getConfigurationSection(langKey);
             if (langSection != null) {
-                totalTranslations += langSection.getKeys(false).size();
+                totalTranslations += nexoTranslations(langSection).size();
             }
         }
 
@@ -1010,9 +1041,10 @@ public class NexoConverter extends Converter {
                     continue;
                 }
 
-                for (String translationKey : langSection.getKeys(false)) {
+                for (Map.Entry<String, String> translation : nexoTranslations(langSection).entrySet()) {
+                    String translationKey = translation.getKey();
                     try {
-                        String translationValue = langSection.getString(translationKey, "");
+                        String translationValue = translation.getValue();
                         String craftEngineLangKey = langKey.equals("global") ? "en" : langKey;
                         String finalTranslationKey = "translations\\" + craftEngineLangKey + "\\" + translationKey;
                         craftEngineLanguages.set(finalTranslationKey, translationValue);
