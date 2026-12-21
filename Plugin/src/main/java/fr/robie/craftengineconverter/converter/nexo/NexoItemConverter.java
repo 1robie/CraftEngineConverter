@@ -324,17 +324,14 @@ public class NexoItemConverter extends ItemConverter {
                 continue;
             }
 
-            net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot attributeSlot = null;
-            Object rawSlot = attributeModifier.get("slot");
-            if (!(rawSlot instanceof String strSlot)) {
-                continue;
-            }
-            try {
-                attributeSlot = net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot.valueOf(strSlot.toUpperCase(Locale.ROOT));
-            } catch (Exception ignored) {
-            }
-            if (attributeSlot == null) {
-                continue;
+            // Nexo applies a modifier with no slot, or one it does not know, to any slot.
+            net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot attributeSlot =
+                    net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot.ANY;
+            if (attributeModifier.get("slot") instanceof String strSlot) {
+                try {
+                    attributeSlot = net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier.Slot.valueOf(strSlot.toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                }
             }
             AttributeModifier.Display display = null;
             Object rawDisplay = attributeModifier.get("display");
