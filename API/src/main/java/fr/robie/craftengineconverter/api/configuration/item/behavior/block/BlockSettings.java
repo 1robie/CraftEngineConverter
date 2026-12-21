@@ -7,6 +7,7 @@ import org.bukkit.Instrument;
 import net.momirealms.craftengine.core.util.Tristate;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -157,7 +158,8 @@ public class BlockSettings extends TrackableSettings {
 
     public void addTag(String tag) {
         if (this.tags == null) {
-            this.tags = List.of(tag);
+            this.tags = new ArrayList<>();
+            this.tags.add(tag);
         } else if (!this.tags.contains(tag)) {
             this.tags.add(tag);
         }
@@ -313,7 +315,7 @@ public class BlockSettings extends TrackableSettings {
     }
 
     public BlockSettings setTags(List<String> tags) {
-        this.tags = tags;
+        this.tags = tags == null ? null : new ArrayList<>(tags);
         return this;
     }
 
