@@ -1272,7 +1272,7 @@ public class NexoConverter extends Converter {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 try {
-                    this.validateZipEntryName(entry.getName());
+                    validateZipEntryName(entry.getName());
                     if (!entry.isDirectory()) {
                         count++;
                     }
@@ -1438,7 +1438,8 @@ public class NexoConverter extends Converter {
             try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zipPath)))) {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
-                    if (!entry.isDirectory()) {
+                    // Counted as countFilesInZip does: an entry that would be skipped is not counted.
+                    if (!entry.isDirectory() && isSafeZipEntryName(entry.getName())) {
                         progress.increment();
                     }
                     zis.closeEntry();
@@ -1453,13 +1454,24 @@ public class NexoConverter extends Converter {
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(Files.newInputStream(zipPath)))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
-                String entryName = this.validateZipEntryName(entry.getName());
-                File destinationFile = new File(canonicalTargetDir, entryName);
-
-                File canonicalDestination = destinationFile.getCanonicalFile();
-
-                if (!canonicalDestination.toPath().startsWith(canonicalTargetDir.toPath())) {
-                    throw new IOException("Entry outside target: " + entry.getName());
+                // One unsafe entry is skipped, not the whole pack: the rest of it is still extracted.
+                String entryName;
+                File canonicalDestination;
+                try {
+                    entryName = validateZipEntryName(entry.getName());
+                    canonicalDestination = new File(canonicalTargetDir, entryName).getCanonicalFile();
+                    if (!canonicalDestination.toPath().startsWith(canonicalTargetDir.toPath())) {
+                        if (!entry.isDirectory()) progress.increment(); // counted by countFilesInZip
+                        throw new IOException("Entry outside target: " + entry.getName());
+                    }
+                } catch (IOException e) {
+                    this.logDebug(Message.ERROR__EXTRACT_FILE_FROM_ZIP, Logger.LogType.WARNING, Placeholder.builder()
+                            .register("file", String.valueOf(entry.getName()))
+                            .register("zip", zipPath.getFileName().toString())
+                            .register("message", e.getMessage())
+                            .build());
+                    zis.closeEntry();
+                    continue;
                 }
 
                 if (entry.isDirectory()) {
@@ -1511,7 +1523,24 @@ public class NexoConverter extends Converter {
     }
 
 
-    private String validateZipEntryName(@Nullable String entryName) throws IOException {
+    private static boolean hasParentSegment(String path) {
+        for (String segment : path.split("/")) {
+            if (segment.equals("..")) return true;
+        }
+        return false;
+    }
+
+    /** Whether a zip entry name stays inside the folder it is extracted to; see {@link #validateZipEntryName}. */
+    public static boolean isSafeZipEntryName(@Nullable String entryName) {
+        try {
+            validateZipEntryName(entryName);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static String validateZipEntryName(@Nullable String entryName) throws IOException {
         // Reject null or empty names
         if (entryName == null || entryName.isEmpty()) {
             throw new IOException("Invalid zip entry: empty name");
@@ -1551,9 +1580,9 @@ public class NexoConverter extends Converter {
         String normalized = entryName.replace("\\", "/");
         String decodedNormalized = decoded.replace("\\", "/");
 
-        // Block parent directory references: ../../../etc/passwd
-        if (normalized.contains("../") || normalized.contains("/..") || normalized.equals("..") ||
-                decodedNormalized.contains("../") || decodedNormalized.contains("/..") || decodedNormalized.equals("..")) {
+        // Block parent directory references: ../../../etc/passwd. Only a whole ".." segment climbs: a name that merely
+        // starts with dots (..hidden.png) stays inside the target.
+        if (hasParentSegment(normalized) || hasParentSegment(decodedNormalized)) {
             throw new IOException("Invalid zip entry: parent reference - " + entryName);
         }
 
