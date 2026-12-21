@@ -249,12 +249,12 @@ public class IAConverter extends Converter {
         ItemConversionContext<IAItemsConverter> ctx = new ItemConversionContext<>(
                 new ArrayList<>(toConvert),
                 (configFile, rawItemId, finalItemId, itemSection, convertedConfig) -> {
-                    String namespace = configFile.config().getString("info.namespace", configFile.sourceFile().getName().replace(".yml", ""));
+                    String namespace = iaNamespace(configFile);
                     return new IAItemsConverter(finalItemId, this, convertedConfig, itemSection, namespace, rawItemId);
                 },
                 (configFile, convertedConfig) -> {
                     YamlConfiguration config = configFile.config();
-                    String namespace = config.getString("info.namespace", configFile.sourceFile().getName().replace(".yml", ""));
+                    String namespace = iaNamespace(configFile);
                     this.convertArmorSection(config.getConfigurationSection("equipments"), convertedConfig, namespace, true);
                     this.convertArmorSection(config.getConfigurationSection("armors_rendering"), convertedConfig, namespace, false);
                     // The older name ItemsAdder still reads.
@@ -272,7 +272,7 @@ public class IAConverter extends Converter {
                     return loadableItems.getOrDefault(configFile, Map.of()).keySet();
                 },
                 (configFile, rawItemId) -> loadableItems.getOrDefault(configFile, Map.of()).get(rawItemId),
-                (configFile, rawItemId) -> configFile.config().getString("info.namespace", configFile.sourceFile().getName().replace(".yml", "")) + ":" + rawItemId
+                (configFile, rawItemId) -> iaNamespace(configFile) + ":" + rawItemId
         );
         ctx.scanWithDependencies();
         ctx.convertInOrder(progressBar, (rawItemId, converter) -> {
