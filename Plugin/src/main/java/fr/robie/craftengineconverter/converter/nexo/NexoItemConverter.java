@@ -1227,13 +1227,33 @@ public class NexoItemConverter extends ItemConverter {
             return;
         }
 
-        String parentModel = packSection.getString("parent_model");
+        String parentModel = nexoParentModel(packSection);
+        // Nexo only generates a model from a parent when there are textures to give it: without any, the item's
+        // own model is used whatever parent is set.
+        boolean hasTextures = packSection.contains("texture") || packSection.contains("textures");
 
-        if (!this.isValidString(parentModel)) {
+        if (parentModel == null || !hasTextures) {
             this.convertModelWithoutParent(packSection);
         } else {
             this.convertModelWithParent(packSection, parentModel);
         }
+    }
+
+    /**
+     * The parent Nexo generates the item's model from: {@code parent_model}, else {@code parent}, without the
+     * {@code minecraft:} namespace Nexo assumes ({@code minecraft:item/generated} and {@code item/generated} are one
+     * parent). Null when neither is set.
+     */
+    public static @Nullable String nexoParentModel(ConfigurationSection packSection) {
+        String parent = packSection.getString("parent_model");
+        if (parent == null || parent.isBlank()) {
+            parent = packSection.getString("parent");
+        }
+        if (parent == null || parent.isBlank()) {
+            return null;
+        }
+        parent = parent.trim();
+        return parent.startsWith("minecraft:") ? parent.substring("minecraft:".length()) : parent;
     }
 
     private void convertModelWithoutParent(ConfigurationSection packSection) {
@@ -2146,7 +2166,7 @@ public class NexoItemConverter extends ItemConverter {
 
     /** Every Pack key this converter reads. */
     private static final Set<String> HANDLED_PACK_KEYS = Set.of(
-            "custom_model_data", "oversized_in_gui", "model", "parent_model", "texture", "textures",
+            "custom_model_data", "oversized_in_gui", "model", "parent_model", "parent", "texture", "textures",
             "CustomArmor", "blocking_model", "blocking_texture", "cast_model", "cast_texture", "charged_model",
             "firework_model", "throwing_model", "pulling_models", "pulling_0_model", "pulling_1_model",
             "pulling_2_model");
