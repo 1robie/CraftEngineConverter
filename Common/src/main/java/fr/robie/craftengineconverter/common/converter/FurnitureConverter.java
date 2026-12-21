@@ -46,7 +46,11 @@ public abstract class FurnitureConverter extends ObjectConverter {
             if (!this.isFurnitureAt(adjacentLoc)) {
                 continue;
             }
-            String newName = this.getNewNameForFurniture(adjacentLoc);
+            // The entity found at the probe point is the furniture to convert: searching again from adjacentLoc
+            // could pick a different piece standing nearer to it, and convert or remove the wrong one.
+            String newName = furnitureEntityAt == null
+                    ? this.getNewNameForFurniture(adjacentLoc)
+                    : this.getNewNameForFurniture(furnitureEntityAt, adjacentLoc);
             if (newName == null || !this.isRegistered(newName)) {
                 continue;
             }
@@ -57,7 +61,10 @@ public abstract class FurnitureConverter extends ObjectConverter {
             // Worked out before the entity goes away: where it stood and how it faced decide the replacement's.
             FurniturePlacementTarget target = this.placementFor(newName, furnitureEntityAt, adjacentLoc);
             Location entityLocation = furnitureEntityAt == null ? null : furnitureEntityAt.getLocation();
-            if (this.removeFurnitureAt(adjacentLoc)) {
+            boolean removed = furnitureEntityAt == null
+                    ? this.removeFurnitureAt(adjacentLoc)
+                    : this.removeFurniture(furnitureEntityAt, adjacentLoc);
+            if (removed) {
                 this.placeFurniture(newName, target, entityLocation, entityNBT);
                 counter.increment();
                 this.executeFurnitureConversion(adjacentLoc, processed, counter);
@@ -103,6 +110,17 @@ public abstract class FurnitureConverter extends ObjectConverter {
     public abstract String getNewNameForFurniture(Location location);
 
     public abstract boolean removeFurnitureAt(Location location);
+
+    /** The new name of the furniture {@code entity} carries. By default looked up again at {@code location}. */
+    @Nullable
+    protected String getNewNameForFurniture(Entity entity, Location location) {
+        return this.getNewNameForFurniture(location);
+    }
+
+    /** Removes the furniture {@code entity} carries. By default whatever furniture is found at {@code location}. */
+    protected boolean removeFurniture(Entity entity, Location location) {
+        return this.removeFurnitureAt(location);
+    }
 
     /**
      * Where the furniture replacing {@code entity} goes, in which variant. By default half a block below

@@ -60,13 +60,20 @@ public class ItemsAdderFurnitureConverter extends FurnitureConverter implements 
     @Override
     public String getNewNameForFurniture(Location location) {
         Entity furnitureEntity = this.getFurnitureEntityAt(location);
-        if (furnitureEntity != null) {
-            CustomFurniture customFurniture = CustomFurniture.byAlreadySpawned(furnitureEntity);
-            if (customFurniture != null) {
-                return this.getNewName(customFurniture.getNamespacedID());
-            }
-        }
-        return null;
+        return furnitureEntity == null ? null : this.getNewNameForFurniture(furnitureEntity, location);
+    }
+
+    @Override
+    @Nullable
+    protected String getNewNameForFurniture(Entity entity, Location location) {
+        CustomFurniture customFurniture = CustomFurniture.byAlreadySpawned(entity);
+        return customFurniture == null ? null : this.getNewName(customFurniture.getNamespacedID());
+    }
+
+    @Override
+    protected boolean removeFurniture(Entity entity, Location location) {
+        CustomFurniture.remove(entity, false);
+        return true;
     }
 
     @Override
@@ -82,10 +89,6 @@ public class ItemsAdderFurnitureConverter extends FurnitureConverter implements 
     @Override
     public boolean removeFurnitureAt(Location location) {
         Entity furnitureEntity = this.getFurnitureEntityAt(location);
-        if (furnitureEntity != null) {
-            CustomFurniture.remove(furnitureEntity, false);
-            return true;
-        }
-        return false;
+        return furnitureEntity != null && this.removeFurniture(furnitureEntity, location);
     }
 }
