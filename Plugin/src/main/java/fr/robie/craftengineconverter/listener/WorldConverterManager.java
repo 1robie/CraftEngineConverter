@@ -72,6 +72,11 @@ public class WorldConverterManager implements Listener {
 
     @EventHandler
     public void onChunkLoad(ChunkLoadEvent event) {
+        // A chunk generated just now holds nothing another plugin placed, so scanning its every block is wasted
+        // work, paid on each step of exploration. It is not marked scanned: it is looked at when it next loads.
+        if (event.isNewChunk()) {
+            return;
+        }
         Chunk chunk = event.getChunk();
         this.processChunk(chunk, null, NO_RUN);
     }
