@@ -1,5 +1,6 @@
 package fr.robie.craftengineconverter.hooks.itemsadder;
 
+import dev.lone.itemsadder.api.CustomFurniture;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.enums.Plugins;
@@ -37,13 +38,31 @@ public class ItemsAdderWorldConverter implements WorldConverter {
                         return false;
                     }
                     FurniturePlacementTarget target = ItemsAdderFurniturePlacement.of(entity, newName);
-                    entity.remove();
+                    removeFurnitureEntity(entity);
                     this.placementTracker.placeFurniture(newName, target.location(), target.variant());
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Removes the furniture as the interaction path does, through ItemsAdder, so the barrier and light blocks it
+     * placed go with it; a bare entity.remove() left them standing where the furniture was. Without ItemsAdder
+     * running, or when it does not take the entity, the entity alone is removed.
+     */
+    private static void removeFurnitureEntity(Entity entity) {
+        if (Plugins.ITEMS_ADDER.isEnabled()) {
+            try {
+                CustomFurniture.remove(entity, false);
+            } catch (RuntimeException ignored) {
+                // Not furniture ItemsAdder still knows: fall through to the bare removal.
+            }
+        }
+        if (entity.isValid()) {
+            entity.remove();
+        }
     }
 
     @Override
