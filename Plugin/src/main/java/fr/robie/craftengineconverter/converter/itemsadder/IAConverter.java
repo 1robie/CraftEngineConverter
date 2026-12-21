@@ -474,7 +474,17 @@ public class IAConverter extends Converter {
                 continue;
             }
 
-            CraftEngineImageUtils.register(imageId, new ImageConversion(finalImageId, 0, 0));
+            // :name: and %img_name% look images up by bare name, so two namespaces sharing a name overwrote each
+            // other's entry. The namespaced id is registered too, so %img_namespace:name% reaches either one.
+            ImageConversion imageConversion = new ImageConversion(finalImageId, 0, 0);
+            ImageConversion previous = CraftEngineImageUtils.getConverted(imageId);
+            if (previous != null && !previous.convertedName().equals(finalImageId)) {
+                Logger.warn("Font image name " + imageId + " is used by both " + previous.convertedName() + " and "
+                        + finalImageId + "; :" + imageId + ": now points at " + finalImageId
+                        + "; reach the other with %img_" + previous.convertedName() + "%.");
+            }
+            CraftEngineImageUtils.register(imageId, imageConversion);
+            CraftEngineImageUtils.register(finalImageId, imageConversion);
             convertedImages++;
             progressBar.increment();
         }
