@@ -7,10 +7,13 @@ import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.history.BlockHistory;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
 import fr.robie.craftengineconverter.api.history.EntityNbt;
+import fr.robie.craftengineconverter.api.enums.Plugins;
 import fr.robie.craftengineconverter.api.manager.FoliaCompatibilityManager;
 import fr.robie.craftengineconverter.api.profile.ServerProfile;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.common.permission.Permission;
+import fr.robie.craftengineconverter.common.records.LegacyItemFrame;
+import fr.robie.craftengineconverter.hooks.itemsadder.ItemsAdderLegacyFrames;
 import fr.robie.messageflow.formatter.MessageFormatter;
 import fr.robie.messageflow.formatter.Placeholder;
 import fr.robie.messageflow.logger.Logger;
@@ -274,7 +277,7 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                     try {
                         // Built before the furniture is removed: NBT the server can no longer read would otherwise
                         // leave neither the furniture nor the original entity.
-                        EntityNbt.Prepared original = EntityNbt.prepare(entityHistory.getNbt(), location.getWorld());
+                        EntityNbt.Prepared original = this.prepareOriginal(entityHistory.getNbt(), location);
                         this.removeConvertedFurniture(location);
                         original.spawn(location);
 
@@ -326,6 +329,26 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
         if (nearest != null) {
             CraftEngineFurniture.remove(nearest);
         }
+    }
+
+    /**
+     * How to bring back the entity a row recorded. An ItemsAdder item frame an older build recorded without its own
+     * data is placed again through ItemsAdder, by its furniture id, while ItemsAdder runs; anything else comes back
+     * from its recorded NBT.
+     */
+    private EntityNbt.Prepared prepareOriginal(String nbt, Location location) {
+        if (EntityNbt.isHangingWithoutItsData(nbt)) {
+            LegacyItemFrame frame = LegacyItemFrame.parse(nbt, location.getX(), location.getY(), location.getZ());
+            if (frame != null && Plugins.ITEMS_ADDER.isEnabled()) {
+                return ItemsAdderLegacyFrames.prepare(frame, location.getWorld());
+            }
+            if (frame != null) {
+                throw new IllegalArgumentException("This ItemsAdder item frame (" + frame.furnitureId() + ") was recorded "
+                        + "by an older build without its item and facing; enable ItemsAdder and run the restore again to "
+                        + "have ItemsAdder place it back");
+            }
+        }
+        return EntityNbt.prepare(nbt, location.getWorld());
     }
 
     /** Runs one step of a restore; if it fails, the restore ends, says so, and can be started again. */

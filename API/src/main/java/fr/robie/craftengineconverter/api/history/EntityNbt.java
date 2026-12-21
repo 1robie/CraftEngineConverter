@@ -64,7 +64,8 @@ public final class EntityNbt {
         return snapshot::createEntity;
     }
 
-    static boolean isHangingWithoutItsData(@NotNull String snbt) {
+    /** Whether {@code snbt} is an item frame or painting recorded without its own data, as older builds kept them. */
+    public static boolean isHangingWithoutItsData(@NotNull String snbt) {
         return HANGING_SNBT.matcher(snbt).find() && !snbt.contains("Facing:") && !snbt.contains("facing:");
     }
 
