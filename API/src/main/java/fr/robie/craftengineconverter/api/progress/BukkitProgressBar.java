@@ -24,7 +24,8 @@ public class BukkitProgressBar extends ObjectUtils {
      * stopped printing.
      */
     private final AtomicInteger current = new AtomicInteger();
-    private long startTimeMillis = 0;
+    /** Read by the timer's thread, so written before the timer is scheduled and published through volatile. */
+    private volatile long startTimeMillis = 0;
     private final char progressChar;
     private final char emptyChar;
     private final int barWidth;
@@ -76,9 +77,11 @@ public class BukkitProgressBar extends ObjectUtils {
             Logger.warn("BukkitProgressBar is already started!");
             return;
         }
+        // Before scheduling: the timer has no initial delay, so its first run could otherwise measure the elapsed
+        // time from 0 and report decades.
+        this.startTimeMillis = System.currentTimeMillis();
         this.task = this.plugin.getFoliaCompatibilityManager()
                 .runTimerAsyncWrapped(this::printProgress, 0L, this.updateIntervalTicks, TimeUnit.MILLISECONDS);
-        this.startTimeMillis = System.currentTimeMillis();
     }
 
     /**
