@@ -357,6 +357,7 @@ public abstract class Converter extends ObjectUtils {
             String namespace = parts[0];
             String pathInNamespace = parts.length > 1 ? parts[1] : "";
 
+            // The path relative to assets ends in the file's own name, so this one check covers files and folders.
             String fullPath = namespace + ":" + pathInNamespace;
 
             if (Configuration.isPathBlacklisted(fullPath)) {
@@ -364,14 +365,6 @@ public abstract class Converter extends ObjectUtils {
                     progress.increment();
                 }
                 continue;
-            }
-
-            if (file.isFile()) {
-                String fullPathWithFile = namespace + ":" + pathInNamespace + "/" + file.getName();
-                if (Configuration.isPathBlacklisted(fullPathWithFile)) {
-                    progress.increment();
-                    continue;
-                }
             }
 
             List<PackMapping> resolvedMappings = this.resolveAllPackMappings(namespace, pathInNamespace);
