@@ -1,6 +1,5 @@
 package fr.robie.craftengineconverter.converter.itemsadder;
 
-import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.configuration.conditions.SurvivesExplosionCondition;
@@ -12,16 +11,10 @@ import fr.robie.craftengineconverter.api.configuration.item.behavior.block.state
 import fr.robie.craftengineconverter.api.configuration.item.behavior.block.states.defaults.DirectionalBlockState;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.block.states.defaults.HorizontalFacingBlockState;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.block.states.defaults.PillarBlockState;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.FurnitureConfiguration;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.FurnitureSettings;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.FurniturePlacement;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.FurnitureRotation;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.ItemElement;
-import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.Placement;
+import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.*;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.element.ItemDisplayElement;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.BaseHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.InteractionHitbox;
-import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.behavior.furniture.hitbox.ShulkerHitbox;
 import fr.robie.craftengineconverter.api.configuration.item.components.*;
 import fr.robie.craftengineconverter.api.configuration.item.data.*;
@@ -29,6 +22,7 @@ import fr.robie.craftengineconverter.api.configuration.item.loottables.LootPool;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.LootTable;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.FurnitureItemEntry;
 import fr.robie.craftengineconverter.api.configuration.item.loottables.entries.ItemEntry;
+import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.condition.ConditionModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.model.GenerationConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.model.SimpleModelConfiguration;
@@ -42,12 +36,13 @@ import fr.robie.craftengineconverter.api.configuration.item.settings.EquippableC
 import fr.robie.craftengineconverter.api.configuration.item.settings.FuelTimeSettingConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.settings.GlowDropColorConfiguration;
 import fr.robie.craftengineconverter.api.enums.ComponentFlag;
-import fr.robie.craftengineconverter.api.enums.item.component.ConsumableAnimation;
 import fr.robie.craftengineconverter.api.enums.CraftEngineBlockState;
 import fr.robie.craftengineconverter.api.enums.ItemDisplayType;
 import fr.robie.craftengineconverter.api.enums.Plugins;
+import fr.robie.craftengineconverter.api.enums.item.component.ConsumableAnimation;
 import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.utils.FloatsUtils;
+import fr.robie.craftengineconverter.api.utils.VersionProfile;
 import fr.robie.craftengineconverter.common.enums.BukkitFlagToComponentFlag;
 import fr.robie.craftengineconverter.common.utils.enums.BlockParent;
 import fr.robie.craftengineconverter.common.utils.enums.ia.IADirectionalMode;
@@ -59,19 +54,19 @@ import fr.robie.craftengineconverter.converter.ItemConverter;
 import fr.robie.messageflow.formatter.Placeholder;
 import fr.robie.messageflow.logger.Logger;
 import fr.robie.yamllibrary.ConfigurationSection;
+import fr.robie.yamllibrary.file.YamlConfiguration;
 import net.momirealms.craftengine.core.attribute.vanilla.VanillaAttributeModifier;
 import net.momirealms.craftengine.core.entity.EquipmentSlot;
-import net.momirealms.craftengine.core.entity.furniture.AlignmentRule;
 import net.momirealms.craftengine.core.entity.display.Billboard;
+import net.momirealms.craftengine.core.entity.furniture.AlignmentRule;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.potion.PotionType;
 import org.bukkit.block.BlockFace;
-import fr.robie.yamllibrary.file.YamlConfiguration;
 import org.bukkit.inventory.ItemFlag;
+import org.bukkit.potion.PotionType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -1825,7 +1820,7 @@ public class IAItemsConverter extends ItemConverter {
             // in eighths of a turn: that lands half a turn from the yaw a display would take, so the turn goes the
             // other way round. On a ceiling the item hangs upside down and shows its front half a turn further
             // round (checked in game with fairysky:spruce_mailbox); the hitboxes do not take that extra turn.
-            boolean modelTurnsHalf = realItemFrame ? !turnHalf : turnHalf;
+            boolean modelTurnsHalf = realItemFrame != turnHalf;
             boolean yawTurnsHalf = modelTurnsHalf != (realItemFrame && placement == FurniturePlacement.CEILING);
             if (yawTurnsHalf && placement != FurniturePlacement.WALL) {
                 itemDisplay.setYaw(180f);
