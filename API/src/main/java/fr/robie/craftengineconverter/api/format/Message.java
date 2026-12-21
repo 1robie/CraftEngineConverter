@@ -69,6 +69,7 @@ public enum Message implements fr.robie.messageflow.model.Message {
     COMMAND__VANILLA_ASSETS__READY("command.vanilla-assets.ready", "§aThe vanilla files of Minecraft §e%version%§a are ready: §e%files%§a files in §7%folder%§a."),
     COMMAND__VANILLA_ASSETS__MISSING("command.vanilla-assets.missing", "§eThe vanilla files of Minecraft §6%version%§e are not there yet. Add §6--download§e, or drop the client jar at §7%jar%§e."),
     COMMAND__VANILLA_ASSETS__CLEARED("command.vanilla-assets.cleared", "§aDeleted the vanilla files of Minecraft §e%version%§a."),
+    COMMAND__VANILLA_ASSETS__CLEAR_FAILED("command.vanilla-assets.clear-failed", "§cCould not delete the vanilla files of Minecraft %version%. Check the console."),
     COMMAND__VANILLA_ASSETS__DOWNLOADING("command.vanilla-assets.downloading", "§7Preparing the vanilla files of Minecraft §f%version%§7..."),
     COMMAND__VANILLA_ASSETS__FAILED("command.vanilla-assets.failed", "§cCould not prepare the vanilla files of Minecraft %version%. Check the console."),
 

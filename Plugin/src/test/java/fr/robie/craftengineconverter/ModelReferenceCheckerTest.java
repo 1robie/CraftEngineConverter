@@ -107,8 +107,8 @@ class ModelReferenceCheckerTest {
     @Test
     void clearingDeletesTheCacheAndAllowsAFreshImport() throws IOException {
         VanillaAssets vanilla = this.vanilla("assets/minecraft/textures/block/stone.png", "assets/minecraft/models/block/a.json");
-        // The two assets and version.json; the completion marker is not counted.
-        assertEquals(3, vanilla.fileCount());
+        // The two assets; neither version.json nor the completion marker is counted.
+        assertEquals(2, vanilla.fileCount());
         assertTrue(vanilla.clear());
         assertFalse(vanilla.isReady());
         assertFalse(vanilla.has("assets/minecraft/textures/block/stone.png"));

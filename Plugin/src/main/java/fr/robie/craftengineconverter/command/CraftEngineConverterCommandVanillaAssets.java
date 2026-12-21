@@ -14,6 +14,8 @@ import fr.robie.paperdispatch.command.SubCommand;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.file.Files;
+
 /**
  * Shows, fetches or deletes the vanilla files converted packs are checked against.
  * <p>
@@ -53,11 +55,19 @@ public class CraftEngineConverterCommandVanillaAssets extends SubCommand<CraftEn
             return CommandResultType.SUCCESS;
         }
 
-        this.messageFormatter.sendMessage(download ? Message.COMMAND__VANILLA_ASSETS__DOWNLOADING : Message.COMMAND__VANILLA_ASSETS__CLEARED, sender, version);
+        if (download) this.messageFormatter.sendMessage(Message.COMMAND__VANILLA_ASSETS__DOWNLOADING, sender, version);
         // Off the server thread: clearing waits for a download in progress, and a download takes a while.
         Thread.ofVirtual().name("craftengineconverter-vanilla-assets").start(() -> {
             try {
-                if (clear) vanilla.clear();
+                if (clear) {
+                    boolean deleted = vanilla.clear();
+                    if (Files.exists(vanilla.folder())) {
+                        this.messageFormatter.sendMessage(Message.COMMAND__VANILLA_ASSETS__CLEAR_FAILED, sender, version);
+                        return;
+                    }
+                    if (deleted) this.messageFormatter.sendMessage(Message.COMMAND__VANILLA_ASSETS__CLEARED, sender, version);
+                    else if (!download) this.sendStatus(sender, vanilla);
+                }
                 if (!download) return;
                 if (vanilla.prepare(true)) this.sendStatus(sender, vanilla);
                 else this.messageFormatter.sendMessage(Message.COMMAND__VANILLA_ASSETS__FAILED, sender, version);

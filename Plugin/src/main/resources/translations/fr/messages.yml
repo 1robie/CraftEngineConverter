@@ -63,6 +63,7 @@ command:
     ready: "§aLes fichiers vanilla de Minecraft §e%version%§a sont prêts : §e%files%§a fichiers dans §7%folder%§a."
     missing: "§eLes fichiers vanilla de Minecraft §6%version%§e ne sont pas encore là. Ajoutez §6--download§e, ou déposez le jar du client dans §7%jar%§e."
     cleared: "§aFichiers vanilla de Minecraft §e%version%§a supprimés."
+    clear-failed: "§cImpossible de supprimer les fichiers vanilla de Minecraft %version%. Consultez la console."
     downloading: "§7Préparation des fichiers vanilla de Minecraft §f%version%§7..."
     failed: "§cImpossible de préparer les fichiers vanilla de Minecraft %version%. Consultez la console."
   world-converter:

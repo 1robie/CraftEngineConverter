@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -64,6 +65,8 @@ public final class VanillaAssets {
     private static final String VERSION_FILE = "version.json";
     /** Bump the number when {@link #KEPT_FOLDERS} changes, so existing caches are rebuilt. */
     private static final String COMPLETE_MARKER = ".complete-1";
+    /** What a version id may look like: it names a folder that is later deleted, so nothing that leaves the cache. */
+    private static final Pattern VERSION_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
     /** The longest a download may take, headers and body together. */
     static final Duration DOWNLOAD_DEADLINE = Duration.ofMinutes(10);
     /** The longest the jar body may go without delivering a byte before the download is given up. */
@@ -87,8 +90,13 @@ public final class VanillaAssets {
      * @param version     a Minecraft version id as Mojang lists it, such as {@code 1.21.11} or {@code 26.1}
      */
     public VanillaAssets(@NotNull Path cacheFolder, @NotNull String version) {
-        this.folder = cacheFolder.resolve(version);
-        this.localJar = cacheFolder.resolve(version + ".jar");
+        if (!isValidVersion(version)) throw new IllegalArgumentException("Not a Minecraft version id: " + version);
+        Path root = cacheFolder.toAbsolutePath().normalize();
+        this.folder = root.resolve(version).normalize();
+        this.localJar = root.resolve(version + ".jar").normalize();
+        if (!root.equals(this.folder.getParent()) || !root.equals(this.localJar.getParent())) {
+            throw new IllegalArgumentException("Not a Minecraft version id: " + version);
+        }
         this.version = version;
         this.ready = Files.exists(this.folder.resolve(COMPLETE_MARKER));
     }
@@ -102,19 +110,36 @@ public final class VanillaAssets {
     public static VanillaAssets forDataFolder(@NotNull Path dataFolder) {
         String version = targetVersion();
         if (version == null) return null;
-        Path cacheFolder = dataFolder.resolve("cache").resolve("vanilla").toAbsolutePath().normalize();
-        return INSTANCES.computeIfAbsent(cacheFolder.resolve(version), key -> new VanillaAssets(cacheFolder, version));
+        try {
+            Path cacheFolder = dataFolder.resolve("cache").resolve("vanilla").toAbsolutePath().normalize();
+            return INSTANCES.computeIfAbsent(cacheFolder.resolve(version), key -> new VanillaAssets(cacheFolder, version));
+        } catch (IllegalArgumentException e) { // InvalidPathException included
+            Logger.warn("vanilla-assets.version '" + version + "' cannot name a cache folder: " + e.getMessage());
+            return null;
+        }
     }
 
-    /** {@code vanilla-assets.version}, else the server's version, or null without either. */
+    /**
+     * {@code vanilla-assets.version}, else the server's version, or null without either. A configured value that is
+     * not a plain version id, such as one holding a path, is ignored with a warning.
+     */
     @Nullable
     public static String targetVersion() {
         String configured = Configuration.get(Keys.VANILLA_ASSETS_VERSION);
         if (configured != null && !configured.isBlank() && !configured.equalsIgnoreCase("auto")) {
-            return configured.trim();
+            String trimmed = configured.trim();
+            if (isValidVersion(trimmed)) return trimmed;
+            Logger.warn("vanilla-assets.version '" + trimmed + "' is not a Minecraft version id such as 1.21.11;"
+                    + " vanilla models and textures are not checked.");
+            return null;
         }
         String version = MinecraftVersion.getCurrentVersion().toString();
-        return version.startsWith("0.") ? null : version;
+        return version.startsWith("0.") || !isValidVersion(version) ? null : version;
+    }
+
+    /** True for a plain version id such as {@code 1.21.11} or {@code 25w14a}: letters, digits, dots, - and _. */
+    public static boolean isValidVersion(@Nullable String version) {
+        return version != null && VERSION_ID.matcher(version).matches() && !version.contains("..");
     }
 
     public boolean isReady() {
@@ -357,11 +382,15 @@ public final class VanillaAssets {
         }
     }
 
-    /** How many files the cache holds, for status messages. */
+    /** How many models, textures and other kept assets the cache holds, for status messages. */
     public long fileCount() {
         if (!this.ready) return 0;
+        Path marker = this.folder.resolve(COMPLETE_MARKER);
+        Path versionFile = this.folder.resolve(VERSION_FILE);
         try (Stream<Path> files = Files.walk(this.folder)) {
-            return files.filter(Files::isRegularFile).count() - 1; // the completion marker
+            return files.filter(Files::isRegularFile)
+                    .filter(file -> !file.equals(marker) && !file.equals(versionFile))
+                    .count();
         } catch (IOException e) {
             return 0;
         }
