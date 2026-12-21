@@ -37,6 +37,8 @@ public class DataBaseManager implements StorageManager {
     private static final int MAX_OBJECTS_PER_SAVE = 25_000;
     /** Pending rows that trigger a drain without waiting for the next cycle. */
     private static final int OVERFLOW_THRESHOLD = 2_000;
+    /** How long an SQLite connection waits for another one's lock before giving up. */
+    private static final int SQLITE_BUSY_TIMEOUT_MS = 10_000;
 
     public DataBaseManager(CraftEngineConverterPlugin plugin) {
         this.plugin = plugin;
@@ -122,7 +124,13 @@ public class DataBaseManager implements StorageManager {
                 databaseConnection = new MariaDbConnection(new DatabaseConfiguration(prefix, user, password, port, host, dataBase, enableDebug, DatabaseType.MARIADB), logger);
             }
             case SQLITE -> {
-                databaseConnection = new SqliteConnection(new DatabaseConfiguration(prefix, user, password, port, host, dataBase, enableDebug, DatabaseType.SQLITE), this.plugin.getDataFolder(), logger);
+                SqliteConnection sqlite = new SqliteConnection(new DatabaseConfiguration(prefix, user, password, port, host, dataBase, enableDebug, DatabaseType.SQLITE), this.plugin.getDataFolder(), logger);
+                // History is written from async drains while a restore or the startup index reads it. In SQLite's
+                // default journal a reader and a writer exclude each other, and the loser fails at once with
+                // SQLITE_BUSY; WAL lets them overlap, and the timeout makes two writers wait instead of failing.
+                sqlite.setJournalMode("WAL");
+                sqlite.setBusyTimeout(SQLITE_BUSY_TIMEOUT_MS);
+                databaseConnection = sqlite;
             }
             default -> {
                 fr.robie.messageflow.logger.Logger.info("You are not using a database.");
