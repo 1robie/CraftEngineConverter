@@ -12,12 +12,14 @@ public class CraftEnginePlacementTracker {
     private final ConversionStatistics blocks = new ConversionStatistics();
     private final ConversionStatistics furniture = new ConversionStatistics();
 
-    public void placeBlock(String itemId, Location location) {
+    /** @return true if the block was placed; a caller records the conversion only then */
+    public boolean placeBlock(String itemId, Location location) {
         if (CraftEngineBlocks.place(location, Key.of(itemId), false)) {
             this.blocks.incrementConverted();
-        } else {
-            this.blocks.incrementFailed();
+            return true;
         }
+        this.blocks.incrementFailed();
+        return false;
     }
 
     public void placeFurniture(String itemId, Location location) {

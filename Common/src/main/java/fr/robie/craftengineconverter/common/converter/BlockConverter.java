@@ -70,8 +70,8 @@ public abstract class BlockConverter extends ObjectConverter {
     public abstract boolean removeBlockAt(Location location);
 
     public void placeBlock(String itemId, Location location, @Nullable String oldBlockState) {
-        this.plugin.getPlacementTracker().placeBlock(itemId, location);
-        if (oldBlockState == null) {
+        // A failed placement converted nothing; a record of it would only be restored over whatever is there now.
+        if (!this.plugin.getPlacementTracker().placeBlock(itemId, location) || oldBlockState == null) {
             return;
         }
 

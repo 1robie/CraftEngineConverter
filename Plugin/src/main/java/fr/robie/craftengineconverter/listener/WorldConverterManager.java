@@ -255,7 +255,16 @@ public class WorldConverterManager implements Listener {
                 }
                 for (BlockConversion conversion : batch) {
                     try {
-                        this.placementTracker.placeBlock(conversion.ceEquivalent(), conversion.location());
+                        // The scan may be a couple of seconds old by now: a block mined or changed since is not the
+                        // one that was scanned, and converting it would record the wrong original.
+                        Block block = conversion.location().getBlock();
+                        if (!block.getBlockData().getAsString().equals(conversion.originalBlock())
+                                || CraftEngineBlocks.isCustomBlock(block)) {
+                            continue;
+                        }
+                        if (!this.placementTracker.placeBlock(conversion.ceEquivalent(), conversion.location())) {
+                            continue;
+                        }
 
                         if (this.storageManager.isEnabled()) {
                             Location loc = conversion.location();
