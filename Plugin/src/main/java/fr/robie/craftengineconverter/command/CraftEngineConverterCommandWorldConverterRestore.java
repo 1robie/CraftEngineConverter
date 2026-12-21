@@ -232,9 +232,11 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                 }
 
                 tasks.add(scheduler.runAtLocationLaterComplatable(location, () -> {
-                    this.removeConvertedFurniture(location);
                     try {
+                        // Built before the furniture is removed: NBT the server can no longer read would otherwise
+                        // leave neither the furniture nor the original entity.
                         EntitySnapshot entitySnapshot = Bukkit.getEntityFactory().createEntitySnapshot(entityHistory.getNbt());
+                        this.removeConvertedFurniture(location);
                         entitySnapshot.createEntity(location);
 
                         serverProfile.forgetEntity(entityHistory);
