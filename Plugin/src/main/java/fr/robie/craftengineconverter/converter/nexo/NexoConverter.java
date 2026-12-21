@@ -431,16 +431,19 @@ public class NexoConverter extends Converter {
                     this.setCategory(recipeSection, shapeless, CraftingRecipeCategory.class);
                     this.setGroup(shapeless, recipeSection);
 
-                    ConfigurationSection ingredientsSection = recipeSection.getConfigurationSection("ingredients");
-                    if (this.isNotNull(ingredientsSection)) {
-                        for (String letter : ingredientsSection.getKeys(false)) {
-                            String ingredientStr = this.convertItemOrTag(ingredientsSection, letter, finalRecipeId);
-                            if (this.isValidString(ingredientStr)) {
-                                shapeless.addIngredient(new CraftingIngredient(ingredientStr));
-                            }
+                    // Nexo takes the ingredients as named sections or as a list of them.
+                    for (ConfigurationSection ingredient : shapelessIngredients(recipeSection)) {
+                        String ingredientStr = this.convertIngredient(ingredient, finalRecipeId);
+                        if (this.isValidString(ingredientStr)) {
+                            shapeless.addIngredient(new CraftingIngredient(ingredientStr));
                         }
                     }
-                    recipe = shapeless;
+                    if (shapeless.getIngredients().isEmpty() && this.unresolvedIngredients.get().isEmpty()) {
+                        this.logDebug(Message.ERROR__CONVERTER__RECIPES__NO_VALID_INGREDIENTS, Logger.LogType.WARNING, Placeholder.of("recipe", finalRecipeId, "file", recipeFile.getAbsolutePath()));
+                        recipesSection.set(finalRecipeId, null);
+                    } else {
+                        recipe = shapeless;
+                    }
                 }
 
                 case SHAPED -> {
@@ -679,23 +682,50 @@ public class NexoConverter extends Converter {
     /** Nexo items the recipe being converted refers to but no converted item maps; per thread, reset per recipe. */
     private final ThreadLocal<List<String>> unresolvedIngredients = ThreadLocal.withInitial(ArrayList::new);
 
+    /** A shapeless recipe's ingredients: the sections under {@code ingredients}, or the entries of its list form. */
+    public static List<ConfigurationSection> shapelessIngredients(ConfigurationSection recipeSection) {
+        List<ConfigurationSection> ingredients = new ArrayList<>();
+        ConfigurationSection ingredientsSection = recipeSection.getConfigurationSection("ingredients");
+        if (ingredientsSection != null) {
+            for (String key : ingredientsSection.getKeys(false)) {
+                ConfigurationSection ingredient = ingredientsSection.getConfigurationSection(key);
+                if (ingredient != null) ingredients.add(ingredient);
+            }
+            return ingredients;
+        }
+        for (Object entry : recipeSection.getList("ingredients", List.of())) {
+            // List entries load as maps: wrap them, detached from the source file.
+            if (entry instanceof Map<?, ?> map) {
+                ingredients.add(new YamlConfiguration().createSection("ingredient", map));
+            } else if (entry instanceof ConfigurationSection section) {
+                ingredients.add(section);
+            }
+        }
+        return ingredients;
+    }
+
     private String convertItemOrTag(ConfigurationSection section, String key, String recipeId) {
-        String tag = section.getString(key + ".tag");
+        ConfigurationSection ingredient = section.getConfigurationSection(key);
+        return ingredient == null ? null : this.convertIngredient(ingredient, recipeId);
+    }
+
+    private String convertIngredient(ConfigurationSection ingredient, String recipeId) {
+        String tag = ingredient.getString("tag");
         if (this.isValidString(tag)) {
             return "#" + tag;
         }
 
-        String minecraftType = section.getString(key + ".minecraft_type");
+        String minecraftType = ingredient.getString("minecraft_type");
         if (this.isValidString(minecraftType)) {
             return this.namespaced(minecraftType.toLowerCase(Locale.ROOT));
         }
 
-        String minecraftItem = section.getString(key + ".minecraft_item");
+        String minecraftItem = ingredient.getString("minecraft_item");
         if (this.isValidString(minecraftItem)) {
             return this.namespaced(minecraftItem.toLowerCase(Locale.ROOT));
         }
 
-        String nexoItem = section.getString(key + ".nexo_item");
+        String nexoItem = ingredient.getString("nexo_item");
         if (this.isValidString(nexoItem)) {
             String newName = PluginNameMapper.getInstance().getNewName(Plugins.NEXO, nexoItem);
             if (this.isValidString(newName)) {
