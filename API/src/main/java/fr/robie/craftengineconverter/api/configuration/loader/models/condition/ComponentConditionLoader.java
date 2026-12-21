@@ -1,6 +1,5 @@
 package fr.robie.craftengineconverter.api.configuration.loader.models.condition;
 
-import fr.robie.craftengineconverter.api.annotations.AutoModelConfigurationLoader;
 import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.condition.ComponentConditionConfiguration;
 import fr.robie.craftengineconverter.api.configuration.loader.models.AbstractConditionLoader;
@@ -8,7 +7,7 @@ import fr.robie.yamllibrary.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-@AutoModelConfigurationLoader({"component", "minecraft:component"})
+/** Reads a {@code minecraft:condition} whose property is this one; dispatched by {@link ConditionModelConfigurationLoader}. */
 public class ComponentConditionLoader extends AbstractConditionLoader {
 
     @Override

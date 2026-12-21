@@ -1,6 +1,5 @@
 package fr.robie.craftengineconverter.api.configuration.loader.models.condition;
 
-import fr.robie.craftengineconverter.api.annotations.AutoModelConfigurationLoader;
 import fr.robie.craftengineconverter.api.configuration.item.models.ModelConfiguration;
 import fr.robie.craftengineconverter.api.configuration.item.models.condition.HasComponentConditionConfiguration;
 import fr.robie.craftengineconverter.api.configuration.loader.models.AbstractConditionLoader;
@@ -8,7 +7,7 @@ import fr.robie.yamllibrary.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-@AutoModelConfigurationLoader({"has_component", "minecraft:has_component"})
+/** Reads a {@code minecraft:condition} whose property is this one; dispatched by {@link ConditionModelConfigurationLoader}. */
 public class HasComponentConditionLoader extends AbstractConditionLoader {
 
     @Override
@@ -18,7 +17,10 @@ public class HasComponentConditionLoader extends AbstractConditionLoader {
             return null;
         }
 
-        boolean ignoreDefault = section.getBoolean("ignore-default", false);
+        // Vanilla writes ignore_default; CraftEngine also accepts the kebab spelling.
+        boolean ignoreDefault = section.contains("ignore_default")
+                ? section.getBoolean("ignore_default", false)
+                : section.getBoolean("ignore-default", false);
 
         HasComponentConditionConfiguration config = new HasComponentConditionConfiguration(component, ignoreDefault);
         this.loadBranches(config, section);
