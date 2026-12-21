@@ -17,7 +17,7 @@ import java.util.Map;
 
 public class BlockStateMappingScanner {
 
-    private static final List<String> MAPPING_KEYS = List.of("block-state-mappings", "block-state-mapping");
+    private static final List<String> MAPPING_KEYS = List.of("block_state_mappings", "block-state-mappings", "block-state-mapping");
 
     private static final List<BlockStateProcessor> PROCESSORS = List.of(
             new BlockStateProcessor(CraftEngineBlockState.LEAVES, ((blockData, raw) -> blockData.getMaterial().name().endsWith("_LEAVES") && blockData instanceof Leaves leaves && !leaves.isWaterlogged())),

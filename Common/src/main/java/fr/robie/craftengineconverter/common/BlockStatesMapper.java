@@ -9,6 +9,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.block.data.type.Fire;
+import org.bukkit.block.data.type.NoteBlock;
 import org.bukkit.block.data.type.Tripwire;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,8 +69,47 @@ public class BlockStatesMapper {
         this.storeMapping(plugins, blockData, newCeName);
     }
 
+    /**
+     * The note block state ItemsAdder gives the block it numbered {@code id} (256 and up) in
+     * real_blocks_note_ids_cache.yml: 25 notes per instrument, from the bass drum, unpowered up to 375 blocks and
+     * powered after.
+     *
+     * @return the instrument's ordinal in {@link Instrument}, the note and whether it is powered
+     */
+    public static int[] itemsAdderNoteBlockState(int id) {
+        int n = id - 256;
+        boolean powered = n >= 375;
+        if (powered) {
+            n -= 375;
+        }
+        n += 25;
+        return new int[]{n / 25, n % 25, powered ? 1 : 0};
+    }
+
+    /** The block ItemsAdder uses for the block it numbered {@code id} in real_blocks_ids_cache.yml. */
+    public static Material itemsAdderMushroomMaterial(int id) {
+        if (id < 64) return Material.BROWN_MUSHROOM_BLOCK;
+        if (id < 128) return Material.RED_MUSHROOM_BLOCK;
+        return Material.MUSHROOM_STEM;
+    }
+
+    public void convertIANoteBlockState(@NotNull String newCeName, int id) throws IllegalArgumentException {
+        if (id < 256) {
+            throw new IllegalArgumentException("ItemsAdder note block ids start at 256: " + id);
+        }
+        int[] state = itemsAdderNoteBlockState(id);
+        if (!(Bukkit.createBlockData(Material.NOTE_BLOCK) instanceof NoteBlock noteBlock)) {
+            return;
+        }
+        noteBlock.setInstrument(Instrument.values()[state[0]]);
+        noteBlock.setNote(new Note(state[1]));
+        noteBlock.setPowered(state[2] == 1);
+        this.storeMapping(Plugins.ITEMS_ADDER, noteBlock, newCeName);
+    }
+
+    /** ItemsAdder's id is the block's own six face bits, on brown mushroom, red mushroom and stem in turn. */
     public void convertIAMushroomBlockState(@NotNull String newCeName, int customVariation) throws IllegalArgumentException {
-        BlockData blockData = Bukkit.createBlockData(Material.BROWN_MUSHROOM_BLOCK);
+        BlockData blockData = Bukkit.createBlockData(itemsAdderMushroomMaterial(customVariation));
         if (blockData instanceof MultipleFacing multipleFacing) {
 
             multipleFacing.setFace(BlockFace.WEST,  (customVariation & 0b000001) != 0);

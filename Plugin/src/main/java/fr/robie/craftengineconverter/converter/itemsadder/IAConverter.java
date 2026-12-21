@@ -51,10 +51,12 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class IAConverter extends Converter {
     private final List<CacheConversion> conversions = List.of(
-            new CacheConversion("real_blocks_note_ids_cache.yml", 207, (name, v) -> BlockStatesMapper.getInstance().convertNoteBlockState(Plugins.ITEMS_ADDER, name, v)),
+            // ItemsAdder's own ids, read back the way it turns them into block states (itemsadder.m.rz).
+            new CacheConversion("real_blocks_note_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIANoteBlockState(name, v)),
             new CacheConversion("real_blocks_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIAMushroomBlockState(name, v)),
             new CacheConversion("real_transparent_blocks_ids_cache.yml", 192, (name, v) -> BlockStatesMapper.getInstance().convertIAChorusPlantState(name, v)),
-            new CacheConversion("real_wire_ids_cache.yml", 1007, (name, v) -> BlockStatesMapper.getInstance().convertIATripwireState(name, v)),
+            // convertIATripwireState takes the id as stored: it counts from 1007 itself.
+            new CacheConversion("real_wire_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIATripwireState(name, v)),
             new CacheConversion("custom_fires_ids_cache.yml", 0, (name, v) -> BlockStatesMapper.getInstance().convertIAFireState(name, v))
     );
 
