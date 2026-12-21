@@ -20,13 +20,17 @@ public final class ConfigurationSerializationUtils {
     }
 
     /**
-     * Converts a {@link SectionSerializable} to a Map.
+     * Converts a {@link SectionSerializable} to a Map of its top-level keys.
+     * <p>
+     * Shallow on purpose: a deep map lists every nested path a second time as a dotted key, so a serializer that
+     * wrote {@code x.y} came out as both {@code x: {y: 1}} and {@code x.y: 1}. Nested sections stay sections, which
+     * serialise as the nested maps they are.
      *
      * @param serializable The object to serialize.
      * @return A Map representing the serialized object.
      */
     public static @NotNull Map<String, Object> toMap(@NotNull SectionSerializable serializable) {
-        return toMap(serializable, true);
+        return toMap(serializable, false);
     }
 
     /**
