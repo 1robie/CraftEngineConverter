@@ -6,6 +6,7 @@ import com.nexomc.nexo.mechanics.furniture.FurnitureMechanic;
 import fr.robie.craftengineconverter.api.configuration.Configuration;
 import fr.robie.craftengineconverter.api.configuration.Keys;
 import fr.robie.craftengineconverter.api.enums.Plugins;
+import fr.robie.craftengineconverter.api.history.EntityNbt;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.common.converter.FurnitureConverter;
 import fr.robie.craftengineconverter.common.permission.Permission;
@@ -35,7 +36,7 @@ public class NexoFurnitureConverter extends FurnitureConverter implements Listen
         ItemDisplay baseEntity = event.getBaseEntity();
         // Both have to be read before the entity goes away.
         Location location = baseEntity.getLocation();
-        String entityNBT = baseEntity.getAsString();
+        String entityNBT = EntityNbt.capture(baseEntity);
         NexoFurniture.remove(baseEntity);
         this.placeFurniture(newName, location.clone().add(0, -0.5, 0), entityNBT);
         event.setCancelled(true);

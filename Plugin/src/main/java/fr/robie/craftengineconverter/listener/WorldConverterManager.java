@@ -3,6 +3,7 @@ package fr.robie.craftengineconverter.listener;
 import fr.robie.craftengineconverter.CraftEngineConverter;
 import fr.robie.craftengineconverter.api.database.StorageManager;
 import fr.robie.craftengineconverter.api.enums.Plugins;
+import fr.robie.craftengineconverter.api.history.EntityNbt;
 import fr.robie.craftengineconverter.api.history.BlockHistory;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
 import fr.robie.craftengineconverter.api.manager.FoliaCompatibilityManager;
@@ -154,7 +155,7 @@ public class WorldConverterManager implements Listener {
             if (entity instanceof ItemDisplay || entity instanceof ArmorStand || entity instanceof ItemFrame) {
                 Location loc = entity.getLocation();
                 String locationJson = new com.google.gson.Gson().toJson(loc.serialize());
-                String entityNbt = entity.getAsString();
+                String entityNbt = EntityNbt.capture(entity);
                 for (WorldConverter converter : this.converters) {
 
                     if (converter.convertEntity(entity)) {

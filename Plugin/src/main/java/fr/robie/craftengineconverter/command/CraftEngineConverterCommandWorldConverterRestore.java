@@ -6,6 +6,7 @@ import fr.robie.craftengineconverter.api.database.StorageManager;
 import fr.robie.craftengineconverter.api.format.Message;
 import fr.robie.craftengineconverter.api.history.BlockHistory;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
+import fr.robie.craftengineconverter.api.history.EntityNbt;
 import fr.robie.craftengineconverter.api.manager.FoliaCompatibilityManager;
 import fr.robie.craftengineconverter.api.profile.ServerProfile;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
@@ -25,7 +26,6 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntitySnapshot;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -274,9 +274,9 @@ public class CraftEngineConverterCommandWorldConverterRestore extends SubCommand
                     try {
                         // Built before the furniture is removed: NBT the server can no longer read would otherwise
                         // leave neither the furniture nor the original entity.
-                        EntitySnapshot entitySnapshot = Bukkit.getEntityFactory().createEntitySnapshot(entityHistory.getNbt());
+                        EntityNbt.Prepared original = EntityNbt.prepare(entityHistory.getNbt(), location.getWorld());
                         this.removeConvertedFurniture(location);
-                        entitySnapshot.createEntity(location);
+                        original.spawn(location);
 
                         serverProfile.forgetEntity(entityHistory);
                         if (entityHistory.getId() != null) {

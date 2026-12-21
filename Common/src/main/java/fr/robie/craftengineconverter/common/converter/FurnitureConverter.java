@@ -3,6 +3,7 @@ package fr.robie.craftengineconverter.common.converter;
 import com.google.gson.Gson;
 import fr.robie.craftengineconverter.api.enums.Plugins;
 import fr.robie.craftengineconverter.api.history.EntityHistory;
+import fr.robie.craftengineconverter.api.history.EntityNbt;
 import fr.robie.craftengineconverter.common.CraftEngineConverterPlugin;
 import fr.robie.craftengineconverter.common.records.FurniturePlacementTarget;
 import net.momirealms.craftengine.bukkit.api.CraftEngineFurniture;
@@ -57,7 +58,7 @@ public abstract class FurnitureConverter extends ObjectConverter {
             // isFurnitureAt can be true where no entity was found - Nexo answers it from the barrier blocks, and
             // the probe happens half a block above adjacentLoc - so the furniture is still converted, just without
             // the snapshot that would let it be restored.
-            String entityNBT = furnitureEntityAt == null ? null : furnitureEntityAt.getAsString();
+            String entityNBT = furnitureEntityAt == null ? null : EntityNbt.capture(furnitureEntityAt);
             // Worked out before the entity goes away: where it stood and how it faced decide the replacement's.
             FurniturePlacementTarget target = this.placementFor(newName, furnitureEntityAt, adjacentLoc);
             Location entityLocation = furnitureEntityAt == null ? null : furnitureEntityAt.getLocation();
