@@ -10,6 +10,7 @@ import fr.robie.messageflow.logger.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -30,6 +31,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -61,6 +64,12 @@ public final class VanillaAssets {
     private static final String VERSION_FILE = "version.json";
     /** Bump the number when {@link #KEPT_FOLDERS} changes, so existing caches are rebuilt. */
     private static final String COMPLETE_MARKER = ".complete-1";
+    /** The longest a download may take, headers and body together. */
+    static final Duration DOWNLOAD_DEADLINE = Duration.ofMinutes(10);
+    /** The longest the jar body may go without delivering a byte before the download is given up. */
+    static final Duration DOWNLOAD_IDLE = Duration.ofSeconds(60);
+    /** How long a caller allowed to download waits for another caller's import or download to end. */
+    private static final Duration LOCK_WAIT = DOWNLOAD_DEADLINE.plusMinutes(1);
 
     /** One instance per cache folder, so two callers never extract into the same temporary folder at once. */
     private static final Map<Path, VanillaAssets> INSTANCES = new ConcurrentHashMap<>();
@@ -70,6 +79,8 @@ public final class VanillaAssets {
     private final String version;
     private final Map<String, Boolean> lookups = new ConcurrentHashMap<>();
     private volatile boolean ready;
+    /** Held while the cache is built or deleted. A lock rather than a monitor, so a caller can decline to wait. */
+    private final ReentrantLock lock = new ReentrantLock();
 
     /**
      * @param cacheFolder the folder holding every version's cache, normally {@code <dataFolder>/cache/vanilla}
@@ -147,23 +158,54 @@ public final class VanillaAssets {
     /**
      * Makes the cache ready if it can: imports {@link #localJar()} when it is there, else downloads the client jar.
      * <b>Blocks</b> for the download, so it must run off the server thread.
+     * <p>
+     * Without {@code mayDownload} it never waits: when another caller is importing or downloading, the cache is not
+     * ready yet and this returns false at once. That keeps the server thread from stalling behind a background
+     * download.
      *
      * @param mayDownload false to only import a local jar
      * @return true if the cache is ready afterwards
      */
-    public synchronized boolean prepare(boolean mayDownload) {
+    public boolean prepare(boolean mayDownload) {
         if (this.ready) return true;
-        if (Files.isRegularFile(this.localJar)) {
-            if (this.importJar(this.localJar)) return true;
+        if (!this.tryLock(mayDownload ? LOCK_WAIT : Duration.ZERO)) return this.ready;
+        try {
+            if (this.ready) return true;
+            if (Files.isRegularFile(this.localJar)) {
+                if (this.importJar(this.localJar)) return true;
+            }
+            return mayDownload && this.download();
+        } finally {
+            this.lock.unlock();
         }
-        return mayDownload && this.download();
+    }
+
+    private boolean tryLock(@NotNull Duration wait) {
+        try {
+            if (wait.isZero()) return this.lock.tryLock();
+            if (this.lock.tryLock(wait.toMillis(), TimeUnit.MILLISECONDS)) return true;
+            Logger.warn("Gave up waiting for the vanilla files of Minecraft " + this.version + " to be prepared");
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /**
      * Builds the cache from a client jar already on disk. The checksum is not checked: there is nothing to check it
      * against without reaching Mojang, and the file was put there on purpose.
      */
-    public synchronized boolean importJar(@NotNull Path jar) {
+    public boolean importJar(@NotNull Path jar) {
+        this.lock.lock();
+        try {
+            return this.importJarLocked(jar);
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    private boolean importJarLocked(@NotNull Path jar) {
         if (this.ready) return true;
         Logger.info("Importing the vanilla models and textures of Minecraft " + this.version + " from " + jar);
         try (InputStream in = Files.newInputStream(jar)) {
@@ -174,9 +216,23 @@ public final class VanillaAssets {
         }
     }
 
-    /** Downloads the client jar from Mojang and keeps the folders this plugin reads. */
-    public synchronized boolean download() {
+    /**
+     * Downloads the client jar from Mojang and keeps the folders this plugin reads. Gives up after
+     * {@link #DOWNLOAD_DEADLINE} in all, or when the body stalls for {@link #DOWNLOAD_IDLE}; what was extracted so far
+     * is thrown away.
+     */
+    public boolean download() {
+        if (!this.tryLock(LOCK_WAIT)) return this.ready;
+        try {
+            return this.downloadLocked();
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    private boolean downloadLocked() {
         if (this.ready) return true;
+        long deadline = System.nanoTime() + DOWNLOAD_DEADLINE.toNanos();
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(20))
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -202,13 +258,14 @@ public final class VanillaAssets {
             String expectedSha1 = clientDownload.get("sha1").getAsString();
 
             Logger.info("Downloading the vanilla models and textures of Minecraft " + this.version + " from Mojang...");
-            HttpRequest request = HttpRequest.newBuilder(URI.create(jarUrl)).timeout(Duration.ofMinutes(5)).GET().build();
+            // The request timeout only covers the headers; the body is watched by DeadlineInputStream.
+            HttpRequest request = HttpRequest.newBuilder(URI.create(jarUrl)).timeout(Duration.ofMinutes(2)).GET().build();
             HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() != 200) {
-                Logger.warn("Could not download the Minecraft " + this.version + " client: HTTP " + response.statusCode());
-                return false;
-            }
-            try (InputStream body = response.body()) {
+            try (DeadlineInputStream body = new DeadlineInputStream(response.body(), deadline, DOWNLOAD_IDLE.toNanos())) {
+                if (response.statusCode() != 200) {
+                    Logger.warn("Could not download the Minecraft " + this.version + " client: HTTP " + response.statusCode());
+                    return false;
+                }
                 return this.install(body, MessageDigest.getInstance("SHA-1"), expectedSha1);
             }
         } catch (IOException | NoSuchAlgorithmException | RuntimeException e) {
@@ -284,9 +341,10 @@ public final class VanillaAssets {
      *
      * @return true if there was a cache to delete
      */
-    public synchronized boolean clear() {
-        boolean existed = Files.exists(this.folder);
+    public boolean clear() {
+        if (!this.tryLock(LOCK_WAIT)) return false;
         try {
+            boolean existed = Files.exists(this.folder);
             this.ready = false;
             this.lookups.clear();
             deleteRecursively(this.folder);
@@ -294,6 +352,8 @@ public final class VanillaAssets {
         } catch (IOException e) {
             Logger.warn("Could not delete the vanilla files in " + this.folder + ": " + e.getMessage());
             return false;
+        } finally {
+            this.lock.unlock();
         }
     }
 
@@ -321,6 +381,91 @@ public final class VanillaAssets {
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode() + " for " + url);
         return JsonParser.parseString(response.body()).getAsJsonObject();
+    }
+
+    /**
+     * A download body that gives up when it runs past its deadline or stalls. A read on the HTTP client's body stream
+     * has no timeout of its own, so a watchdog closes the stream, which wakes the blocked read; the read then fails
+     * rather than ending early, so a truncated jar is never mistaken for a whole one.
+     */
+    static final class DeadlineInputStream extends FilterInputStream {
+        private final long deadline;
+        private final long idle;
+        private final Thread watchdog;
+        private volatile long lastProgress = System.nanoTime();
+        private volatile String expired;
+        private volatile boolean closed;
+
+        DeadlineInputStream(@NotNull InputStream in, long deadlineNanos, long idleNanos) {
+            super(in);
+            this.deadline = deadlineNanos;
+            this.idle = idleNanos;
+            this.watchdog = Thread.ofVirtual().name("craftengineconverter-vanilla-assets-watchdog").start(this::watch);
+        }
+
+        private void watch() {
+            long tick = Math.max(1, Math.min(TimeUnit.SECONDS.toNanos(1), this.idle / 4));
+            try {
+                while (!this.closed) {
+                    TimeUnit.NANOSECONDS.sleep(tick);
+                    long now = System.nanoTime();
+                    if (now - this.deadline > 0) this.expired = "it took too long";
+                    else if (now - this.lastProgress > this.idle) this.expired = "it stalled";
+                    if (this.expired != null) {
+                        try {
+                            this.in.close();
+                        } catch (IOException ignored) {
+                        }
+                        return;
+                    }
+                }
+            } catch (InterruptedException ignored) {
+            }
+        }
+
+        private int checked(int result) throws IOException {
+            if (this.expired != null) throw new IOException("The download was given up: " + this.expired);
+            this.lastProgress = System.nanoTime();
+            return result;
+        }
+
+        private IOException failure(IOException e) {
+            return this.expired != null ? new IOException("The download was given up: " + this.expired, e) : e;
+        }
+
+        @Override
+        public int read() throws IOException {
+            try {
+                return this.checked(super.read());
+            } catch (IOException e) {
+                throw this.failure(e);
+            }
+        }
+
+        @Override
+        public int read(byte @NotNull [] b, int off, int len) throws IOException {
+            try {
+                return this.checked(super.read(b, off, len));
+            } catch (IOException e) {
+                throw this.failure(e);
+            }
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            try {
+                return this.checked((int) Math.min(Integer.MAX_VALUE, super.skip(n)));
+            } catch (IOException e) {
+                throw this.failure(e);
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            this.closed = true;
+            this.watchdog.interrupt();
+            super.close();
+        }
     }
 
     private static void deleteRecursively(@NotNull Path path) throws IOException {
