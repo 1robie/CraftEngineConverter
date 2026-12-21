@@ -180,6 +180,9 @@ public class TimerBuilder {
         return message;
     }
 
+    private static final java.util.regex.Pattern TIME_PART =
+            java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(\\p{L}+)");
+
     public static long parseTime(String timeString) {
         return parseTime(timeString, TimeUnit.SECOND);
     }
@@ -196,15 +199,15 @@ public class TimerBuilder {
             return value * defaultUnit.getMilliseconds();
         }
 
-        long totalMilliseconds = 0L;
+        double totalMilliseconds = 0;
 
-        String regex = "(\\d+)\\s*([a-zA-Z]+)";
-        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
-        java.util.regex.Matcher matcher = pattern.matcher(timeString);
+        // A decimal amount, so 1.5h is not read as the 5h at its end, and any letter for the unit, so the accented
+        // French spellings parseUnit lists (année) can match at all.
+        java.util.regex.Matcher matcher = TIME_PART.matcher(timeString);
 
         while (matcher.find()) {
             try {
-                long value = Long.parseLong(matcher.group(1));
+                double value = Double.parseDouble(matcher.group(1));
                 String unit = matcher.group(2).toLowerCase(Locale.ROOT);
 
                 TimeUnit timeUnit = parseUnit(unit);
@@ -215,7 +218,7 @@ public class TimerBuilder {
             }
         }
 
-        return totalMilliseconds;
+        return Math.round(totalMilliseconds);
     }
 
     private static TimeUnit parseUnit(String unit) {

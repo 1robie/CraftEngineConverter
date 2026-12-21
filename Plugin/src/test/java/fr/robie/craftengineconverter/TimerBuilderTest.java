@@ -17,4 +17,12 @@ class TimerBuilderTest {
         assertTrue(shown.contains("00"), shown);
         assertEquals(hidden, TimerBuilder.formatTime(60_000L, TimerBuilder.TimeUnit.MINUTE));
     }
+
+    @Test
+    void parseTimeReadsDecimalsAndAccentedUnits() {
+        assertEquals(5_400_000L, TimerBuilder.parseTime("1.5h"));
+        assertEquals(31_536_000_000L, TimerBuilder.parseTime("1 année"));
+        assertEquals(90_000L, TimerBuilder.parseTime("1m30s"));
+        assertEquals(30_000L, TimerBuilder.parseTime("30"));
+    }
 }
