@@ -54,7 +54,7 @@ reflections = "0.10.2"
 sarah = "1.27"
 snakeyaml = "2.7"
 # Bundled by Paper at runtime; tests need it themselves now that they no longer run against a server jar.
-sqlite-jdbc = "3.47.1.0"
+sqlite-jdbc = "3.55.0.0"
 yamllibrary = "-SNAPSHOT"
 
 # Build plugins
