@@ -58,7 +58,7 @@ sqlite-jdbc = "3.47.1.0"
 yamllibrary = "-SNAPSHOT"
 
 # Build plugins
-runPaper = "3.1.0"
+runPaper = "3.2.0"
 shadow = "9.6.1"
 
 [libraries]
